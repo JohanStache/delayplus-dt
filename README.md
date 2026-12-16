@@ -8,6 +8,19 @@ With every page-2 setting at its default, the delay is the stock one, sample for
 
 DELAY+ runs alongside VERB+ (0.11 or newer for the FX track on track 16). Each mod has its own second page, and they keep their settings in different bits.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Delay page 1](docs/page1.png) | ![Delay page 1, TIME on the grid](docs/page1_grid.png) |
+| The stock delay page (FUNC+FLTR) | FUNC+TIME: TIME on the note grid |
+| ![Delay page 2](docs/page2.png) | ![Delay page 2, FREEZE on](docs/page2_freeze.png) |
+| Page 2: RIGHT or FUNC+FLTR again | YES: FREEZE |
+| ![Track 15 FLTR](docs/track15_fltr.png) | ![Track 15 AMP](docs/track15_amp.png) |
+| Track 15, FLTR: the performance page, with RESO's peak and the HPF/LPF box | Track 15, AMP: the rest |
+| ![Track 15 LFO](docs/track15_lfo.png) | ![Track 15 TRIG 2/2](docs/track15_trig2_throw.png) |
+| Track 15, LFO: DEST picks the delay's parameter | TRIG 2/2 (MUTE+): ring-out and INPUT THROW |
+
 ## Flashing
 
 Send one of these the usual way:
