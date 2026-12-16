@@ -1,0 +1,80 @@
+{
+ "id": "delayplus-dt",
+ "version": "0.23",
+ "title": "DELAY+ (the stock delay opened up: note grid with triplets, tape-motor TIME, RESO, PUMP, DIFF, LOFI, AGE, LIM ceiling, LOOP, presets, FREEZE, FX track 15)",
+ "category": "Effects",
+ "author": "JohanStache + Claude",
+ "license": "GPL-2.0-or-later",
+ "description": "The Digitakt's own delay, the same code and line, with a second page: RESO (a resonant band in the loop, 200 Hz-4 kHz), PUMP (the delay's level dips on each beat, locked to the sequencer), an all-pass pair in the loop (DIFF), LOFI in the loop, AGE (hiss, drift, a warm curve, loss and dropouts), LIM (a ceiling for the feedback, darker as it builds), LOOP (the delay's output sent back into its input, building and holding past unity), presets on FUNC+H that also set page 1, and FREEZE on YES. TIME always moves as a tape motor. A note grid with triplets for TIME (FUNC+turn TIME). Track 15 automates the delay (live rec on the delay pages) and its mute cuts the input; with MUTE+, SHORT, LAST and KILL. Kept in the pattern; at the defaults it is the stock delay. Works alongside VERB+. Needs seq-events.",
+ "device": "digitakt-mk1",
+ "os": "1.54",
+ "sources": [
+  "dp.s",
+  "dp.c"
+ ],
+ "sites": [
+  {
+   "addr": "0x40071faa",
+   "stock": "48798000ea70",
+   "op": "jsr",
+   "target": "dp_dlpre"
+  },
+  {
+   "addr": "0x40071fbc",
+   "stock": "a93c000000a0",
+   "op": "jsr",
+   "target": "dp_dlpost"
+  },
+  {
+   "addr": "0x400748c8",
+   "stock": "0c800005dc00",
+   "op": "jsr",
+   "target": "dp_tstub"
+  },
+  {
+   "addr": "0x400d56e8",
+   "stock": "008000010001",
+   "op": "jsr",
+   "target": "dp_lpm"
+  }
+ ],
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "dp_tick",
+   "order": 71
+  },
+  {
+   "event": "ev_draw",
+   "fn": "dp_draw",
+   "order": 71
+  },
+  {
+   "event": "ev_key",
+   "fn": "dp_key",
+   "order": 31
+  },
+  {
+   "event": "ev_enc",
+   "fn": "dp_enc",
+   "order": 31
+  },
+  {
+   "event": "ev_gen_trig",
+   "fn": "dp_gen",
+   "order": 91
+  },
+  {
+   "event": "ev_fire_notes",
+   "fn": "dp_fnotes",
+   "order": 95
+  }
+ ],
+ "requires": [
+  "core",
+  "seq-events"
+ ],
+ "resources": {
+  "core": "4.3"
+ }
+}
