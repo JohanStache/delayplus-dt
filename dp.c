@@ -14,7 +14,7 @@
               the wet dips for ~3 ms and comes back at the new length)
      B PUMP   the wet's level dips on each beat of RATE and comes back over it, like sidechain compression
      C RATE   the beat PUMP follows: 1/16 1/8T 1/8 1/4T 1/4 1/2 1BAR, locked to the sequencer (track 1's steps)
-     D --     (DIFF until 0.23: gone in 0.24, too heavy for the CPU next to the rest)
+     D FRZ    FREEZE as a knob (0.25; DIFF until 0.23): up on, down off, the same switch as YES
      E LOFI   the loop's sample rate, OFF, 24 kHz .. 800 Hz: each repeat comes back grittier
      F AGE    one knob for an older, analog echo: hiss in the loop, a slow random drift of the time, a warm
               asymmetric curve on each repeat (even harmonics, a soft clipper when pushed), a loss of top end per
@@ -52,7 +52,7 @@ static const u8 SO[S_N]={0,16,2,8,12,20,29,25};            /* where each starts 
 static const u8 SD[S_N]={0,0,4,0,0,0,0,0};                   /* defaults: all stock (RATE 1/4) */
 static const u8 SMAX[S_N]={0,15,6,15,15,15,15,15};   /* GLIDE is TAPE always now (0.11): its bits are spare */
 static const char *SN[S_N]={"GLID","PUMP","RATE","DIFF","LOFI","GRID","AGE","LIM"};
-static const signed char KS[8]={-4,S_PUMP,S_PRATE,-2,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-2 empty, -3 LOOP, TYPE on FUNC) */
+static const signed char KS[8]={-4,S_PUMP,S_PRATE,-5,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-2 empty, -3 LOOP, -4 RESO, -5 FREEZE, TYPE on FUNC) */
 #define B_FRZ 24
 static volatile u16* flg(int t){ u8*p=PATP; return p? (volatile u16*)(p+911*t+0x382) : 0; }
 static int bit(int k){ volatile u16*f=flg(k>>1); return f? (*f>>(14+(k&1)))&1 : 0; }
@@ -116,13 +116,13 @@ static int ccson, ccvon, vacc[9], lfoon, dacc;                                /*
 #define REC_LOCK  ((void(*)(void*,int,int,int))0x40015ae8)
 /* 16 slots: CC VAL 1-8 (the FLTR page, params 148-155, lock slots 25-32) and CC SELECT 1-8 (the AMP page, params
    156-163, lock slots 33-40). The performance layout (0.20): FLTR is TIME RESO LOFI AGE / HPF+LPF (one filter
-   box) LIMIT LOOP, AMP is FDBK PUMP RATE -- / X WIDTH REV VOL. Each drives a page-1 value (K_PAR: its offset in the
+   box) LIMIT LOOP, AMP is FDBK PUMP RATE FREEZE / X WIDTH REV VOL. Each drives a page-1 value (K_PAR: its offset in the
    delay's settings), a page-2 setting (K_SET), RESO or LOOP. */
-enum { A_TIME, A_RESO, A_LOFI, A_AGE, A_HPF, A_LPF, A_LIM, A_LOOP, A_FDBK, A_PUMP, A_RATE, A_DIFF, A_X, A_WID, A_REV, A_VOL, A_N };
-enum { K_PAR, K_SET, K_RESO, K_LOOP };
-static const u8 AK[A_N]={K_PAR,K_RESO,K_SET,K_SET,K_PAR,K_PAR,K_SET,K_LOOP, K_PAR,K_SET,K_SET,K_SET,K_PAR,K_PAR,K_PAR,K_PAR};
-static const u8 AA[A_N]={0,0,S_LOFI,S_AGE,8,10,S_LIM,0, 6,S_PUMP,S_PRATE,S_DIFF,2,4,12,14};
-static const u8 P2A[8]={A_RESO,A_PUMP,A_RATE,A_DIFF,A_LOFI,A_AGE,A_LIM,A_LOOP};   /* the delay's page 2, knob by knob */
+enum { A_TIME, A_RESO, A_LOFI, A_AGE, A_HPF, A_LPF, A_LIM, A_LOOP, A_FDBK, A_PUMP, A_RATE, A_FRZ, A_X, A_WID, A_REV, A_VOL, A_N };
+enum { K_PAR, K_SET, K_RESO, K_LOOP, K_FRZ };   /* K_FRZ (0.25): FREEZE, its dial resting at 64 */
+static const u8 AK[A_N]={K_PAR,K_RESO,K_SET,K_SET,K_PAR,K_PAR,K_SET,K_LOOP, K_PAR,K_SET,K_SET,K_FRZ,K_PAR,K_PAR,K_PAR,K_PAR};
+static const u8 AA[A_N]={0,0,S_LOFI,S_AGE,8,10,S_LIM,0, 6,S_PUMP,S_PRATE,0,2,4,12,14};
+static const u8 P2A[8]={A_RESO,A_PUMP,A_RATE,A_FRZ,A_LOFI,A_AGE,A_LIM,A_LOOP};   /* the delay's page 2, knob by knob */
 static volatile int aut[A_N]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};   /* the slot's lock playing now (8.8, 0..127), or -1 */
 static int apid(int k){ return k<8? 148+k : 156+(k-8); }   /* CC VAL 1-8, CC SELECT 1-8 */
 static volatile int aidle;                                 /* blocks since track 15's last step */
@@ -132,8 +132,8 @@ static int lk(u8*p,int st,int k){ u8*a=p+0x38F0+FXT*6965+(st*54+25+k)*2; return 
 /* the LFO page (0.23): its DEST list, the delay's parameters (X, a switch, is left out) */
 #define LFO_KIT 0x83c                                             /* track 15's LFO page in the kit */
 #define LFO_ND  16
-static const u8 LD[LFO_ND]={0,A_TIME,A_RESO,A_LOFI,A_AGE,A_HPF,A_LPF,A_LIM,A_LOOP,A_FDBK,A_PUMP,A_RATE,0,A_WID,A_REV,A_VOL};   /* 12: DIFF until 0.23, now none (saved DESTs keep their places) */
-static const char *const LDN[LFO_ND]={"---","TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP","FDBK","PUMP","RATE","---","WIDTH","REV","VOL"};
+static const u8 LD[LFO_ND]={0,A_TIME,A_RESO,A_LOFI,A_AGE,A_HPF,A_LPF,A_LIM,A_LOOP,A_FDBK,A_PUMP,A_RATE,A_FRZ,A_WID,A_REV,A_VOL};   /* 12: DIFF until 0.23, FREEZE since 0.25 */
+static const char *const LDN[LFO_ND]={"---","TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP","FDBK","PUMP","RATE","FREEZE","WIDTH","REV","VOL"};
 static int lfoT=-1;                                               /* TIME moved by the LFO (8.8), for dp_time; -1 none */
 #include "lfo.h"
 void dp_gen(int track,int step,int first,unsigned*trig){ (void)trig;
@@ -191,7 +191,8 @@ int dp_pre(u8 **slot){
       case K_PAR: par[AA[k]]=v>>8; par[AA[k]+1]=v&255; break;
       case K_SET: { int i=AA[k]; S[i]=adec(v,SMAX[i]); } break;
       case K_RESO: colv=v>>8; break;
-      case K_LOOP: loopv=v>>8; break; } }
+      case K_LOOP: loopv=v>>8; break;
+      case K_FRZ: frz= v>=0x4000; if(frz) isdef=0; break; } }
     if(any && (S[S_PUMP]||S[S_LOFI]||S[S_AGE]||S[S_LIM]||colv||loopv||aut[A_TIME]>=0)) isdef=0; }
   /* the LFO page (0.23): its output added to DEST's value, the knob's or the lock playing */
   { int o=lfo_block(); lfoT=-1;
@@ -201,7 +202,8 @@ int dp_pre(u8 **slot){
         if(a==A_TIME) lfoT=v; else { par[AA[a]]=v>>8; par[AA[a]+1]=v&255; } } break;
       case K_SET: { int i=AA[a], b= aut[a]>=0? adec(aut[a],SMAX[i]) : sget(i); S[i]=lfo_mv(b,o,0,SMAX[i]); } break;
       case K_RESO: { int b= aut[a]>=0? aut[a]>>8 : cget(); colv=lfo_mv(b,o,0,127); } break;
-      case K_LOOP: { int b= aut[a]>=0? aut[a]>>8 : lget(); loopv=lfo_mv(b,o,0,127); } break; } } }
+      case K_LOOP: { int b= aut[a]>=0? aut[a]>>8 : lget(); loopv=lfo_mv(b,o,0,127); } break;
+      case K_FRZ: { int b= aut[a]>=0? aut[a]>>8 : bit(B_FRZ)? 127 : 0; frz= lfo_mv(b,o,0,127)>=64; } break; } } }
   limi=S[S_LIM];
   /* PUMP: scale the delay's VOL (par +14, the smoothed copy the firmware is about to use) by the curve */
   { int sp=pstep;
@@ -474,6 +476,9 @@ static void draw2(void){
       int e=t57(x0+3,y0+11,m); if(u[0] && e+1+w35(u)<=x0+29) t35(e+1,y0+13,u);
       hl(x0+3,x0+28,y0+22); int xp=x0+3+v*24/127; for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y);
       continue; }
+    if(i==-5){ int v=bit(B_FRZ); t35(x0+11,y0+3,"FRZ"); t57(x0+3,y0+11, v? "ON" : "OFF");   /* D: FREEZE (0.25) */
+      hl(x0+3,x0+28,y0+22); int xp= v? x0+27 : x0+3; for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y);
+      continue; }
     if(i<0){ int p=curp(); const char*n= p<0? "USER" : PN[p]; t35(x0+11,y0+3,"TYPE");
       if(w35(n)<=16) t57(x0+3,y0+11,n); else t35(x0+16-(w35(n)+1)/2,y0+13,n);
       hl(x0+3,x0+28,y0+22); if(p>=0){ int xp=x0+3+p*24/(NP-1); for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y); }
@@ -534,8 +539,8 @@ int dp_key(void*brain,void*ev){ (void)brain;
 /* a detent is 4; a fast turn goes further; FUNC+turn puts a setting back to stock */
 /* one slot's knob turned, wherever it sits: the delay's page 2 or track 15's MIDI pages */
 static int slotturn(int a,int k,int d){
-  if(a==A_DIFF) return 1;                                         /* DIFF's knob: empty since 0.24 */
   int kd=AK[a];
+  if(kd==K_FRZ){ if(!d) return 1; sbit(B_FRZ,d>0); p1dirty=1; if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,apid(A_FRZ),d>0? 0x7f00 : 0); return 1; }   /* FREEZE (0.25): up on, down off */
   if(kd==K_PAR){ u8*kt=KITP; if(!kt) return 0; u16*fx=(u16*)(kt+0x530+34); int o=AA[a]>>1;
     if(a==A_TIME){ int v=sget(S_GRID);                             /* TIME: the note grid as on the delay page */
       if(func_dn){ if(p1latch) return 1; p1f+=d; if(p1f>=4||p1f<=-4){ p1f=0; p1latch=1;
@@ -582,7 +587,7 @@ int dp_enc(void*brain,void*ev){ (void)brain; int k=*(int*)((char*)ev+12), d=*(in
   if(mid && lfoon && !ccvon && !ccson){                             /* the LFO page: DEST picks the delay's parameter, no confirm */
     if(k!=4) return 0;
     dacc+=d; int n=dacc/8; if(!n) return 1; dacc-=n*8;              /* two detents a step */
-    u8*kt=KITP; if(!kt) return 1; int v=lfo_dest()+n; if(v==12) v+= n>0? 1 : -1; if(v<0) v=0; if(v>LFO_ND-1) v=LFO_ND-1;
+    u8*kt=KITP; if(!kt) return 1; int v=lfo_dest()+n; if(v<0) v=0; if(v>LFO_ND-1) v=LFO_ND-1;
     *(volatile u16*)(kt+LFO_KIT+6)=v; p1dirty=1;                     /* the low byte: the firmware reads none */
     if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,55,v);                           /* live rec: a DEST lock */
     return 1; }
@@ -612,12 +617,14 @@ static void arec(void){ u8*k=KITP; if(!k) return; u16*fx=(u16*)(k+0x530+34);    
    playing. A dial and its setting both moved at once (a new kit or pattern) means the delay's value wins. */
 static int clc[A_N], cle[A_N], cinit; static u8 *ckit;
 static int ceget(int k,u16*fx){ switch(AK[k]){ case K_PAR: return fx[AA[k]>>1]; case K_SET: return aenc(sget(AA[k]),SMAX[AA[k]]);
-  case K_RESO: return cget()<<8; default: return lget()<<8; } }
+  case K_RESO: return cget()<<8; case K_FRZ: return 0x4000; default: return lget()<<8; } }   /* FREEZE's dial rests at 64 */
 static int csync(void){ u8*k=KITP; if(!k) return 0; u16*fx=(u16*)(k+0x530+34), *cc=(u16*)(k+0x86c); int dirty=0, apply=0;   /* CC SELECT follows at +0x87c */
   if(k[0x8a8]!=0xff){ k[0x8a8]=0xff; dirty=1; }      /* VAL1-8 always on: no FUNC+push to switch them on (bit n = VALn+1) */
   if(k!=ckit||!cinit){ ckit=k; cinit=1; for(int i=0;i<A_N;i++){ int e=ceget(i,fx); cc[i]=e; clc[i]=e; cle[i]=e; } return 1; }
   for(int i=0;i<A_N;i++){ int c=cc[i], e=ceget(i,fx);
     if(c!=clc[i] && e==cle[i]){                                  /* turned on the CC Value page */
+      if(AK[i]==K_FRZ){ int on= c>0x4000; sbit(B_FRZ,on); cc[i]=0x4000; clc[i]=0x4000; cle[i]=0x4000; dirty=1;   /* up from 64: on, down: off */
+        if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,apid(i),on? 0x7f00 : 0); continue; }
       clc[i]=c; if(c>0x7f00) c=0x7f00;
       switch(AK[i]){ case K_PAR: fx[AA[i]>>1]=c; alast[i]=c; apply=1; break; case K_SET: { int s=AA[i]; sset(s,adec(c,SMAX[s])); } break;
         case K_RESO: cset(c>>8); colv=cget(); break; default: lset(c>>8); loopv=lget(); }
@@ -632,13 +639,14 @@ void dp_tick(void*ctrl){ int cs=csync(); arec(); int d= cs || p1dirty || pg2!=pr
 #include "ccs.h"
 #include "ccv.h"
 static const char *const CCN[8]={"TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP"};     /* FLTR (0.20) */
-static const char *const CSN[8]={"FDBK","PUMP","RATE","","X","WIDTH","REV","VOL"};       /* AMP (0.20) */
+static const char *const CSN[8]={"FDBK","PUMP","RATE","FREEZE","X","WIDTH","REV","VOL"};       /* AMP (0.20) */
 /* a slot's value as text for its box, and its bar (0..127) */
 static void sval(int a,u16*fx,char*m,int*pos){ int kd=AK[a];
   if(kd==K_PAR){ int x=fx[AA[a]>>1]>>8; *pos=x;
     if(a==A_TIME&&sget(S_GRID)){ int g=sget(S_GRID); cp(m,"1/"); cp(m+2,GN[g]); *pos=g*127/15; }   /* TIME on the grid */
     else if(a==A_X){ cp(m, x? "ON" : "OFF"); *pos= x? 127 : 0; }
     else num(m,x); return; }
+  if(kd==K_FRZ){ cp(m, bit(B_FRZ)? "ON" : "OFF"); *pos= bit(B_FRZ)? 127 : 0; return; }
   *pos=ceget(a,fx)>>8;
   if(kd==K_RESO){ int c=cget(); if(!c) cp(m,"OFF"); else { int h=RESOHZ[c]; if(h<1000) num(m,h); else { m[0]='0'+h/1000; m[1]='.'; m[2]='0'+(h/100)%10; m[3]='K'; m[4]=0; } } }
   else if(kd==K_LOOP){ int l=lget(); if(!l) cp(m,"OFF"); else num(m,(l*100+63)/127); }
