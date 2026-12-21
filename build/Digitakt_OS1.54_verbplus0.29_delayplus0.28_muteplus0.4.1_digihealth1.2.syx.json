@@ -63,9 +63,9 @@
   },
   {
    "id": "verbplus-dt",
-   "version": "0.28",
-   "file": "verbplus-dt-0.28.elemod",
-   "sha256": "d29aa87b194706782374f8eb8227760fbc0a1596e4e99c3ce19dd32a5987d592",
+   "version": "0.29",
+   "file": "verbplus-dt-0.29.elemod",
+   "sha256": "9b6587f11cf954dc40544639205214b940132e521b4775e50e88b7b43377a59e",
    "format": 2,
    "sites": 5,
    "regions": [],
@@ -82,7 +82,7 @@
    "names": []
   }
  ],
- "main_sha256": "ff28d45ecddf72af980b85ec3ead277c5e97d96c981db983c255683960daf0e9",
+ "main_sha256": "c221602c5972a38df9d2ac4cc354c250a74fb99b5fb8bc0040cc0e1a200a735b",
  "main_len": 2557968,
  "link": {
   "order": [
@@ -91,7 +91,7 @@
    "digihealth 1.2",
    "muteplus-dt 0.4.1",
    "seq-events 0.1",
-   "verbplus-dt 0.28"
+   "verbplus-dt 0.29"
   ],
   "layout": {
    "boot": [
@@ -251,23 +251,23 @@
    }
   }
  },
- "version": "VDPZ",
+ "version": "VDQ0",
  "output": {
-  "sha256": "ee1e26ecef30cd2948eeff772e761a78b6fef3125d73db02ddd31df078c126f1",
+  "sha256": "2b50e6be842c47679f057c2f5499cfe342ba14a8d0ac7cd114bb843aeb313b14",
   "bytes": 1522464,
   "messages": 11896,
-  "content_checksum": "0xc9379074",
-  "container_len": 1201264,
-  "flash_end": "0x1a5470",
-  "flash_headroom": 1944464,
-  "ele3_version": "VDPZ",
+  "content_checksum": "0x6d2884ca",
+  "container_len": 1201280,
+  "flash_end": "0x1a5480",
+  "flash_headroom": 1944448,
+  "ele3_version": "VDQ0",
   "main": {
    "section": 3,
-   "stored": 1049776,
+   "stored": 1049780,
    "image": 2557968,
-   "sha256": "ff28d45ecddf72af980b85ec3ead277c5e97d96c981db983c255683960daf0e9",
-   "staged_to": "0x403004b0",
-   "inplace_min_gap": 587928
+   "sha256": "c221602c5972a38df9d2ac4cc354c250a74fb99b5fb8bc0040cc0e1a200a735b",
+   "staged_to": "0x403004b4",
+   "inplace_min_gap": 587932
   },
   "sections": {
    "5": {
@@ -281,8 +281,8 @@
     "stock": true
    },
    "3": {
-    "stored": 1049776,
-    "stored_sha256": "84c359e2dc37a7aabbf9ab3036d08b8ab20dde31bac26b3b535f9a1557f14715",
+    "stored": 1049780,
+    "stored_sha256": "2c415dc574f876e7f7926caf1ab35fb0784f18ce9039e50cf6de84eac1cc99ab",
     "stock": false
    },
    "4": {
@@ -299,7 +299,7 @@
   "untouched": [
    "sections 2, 4, 5, 8, byte for byte"
   ],
-  "path": "/root/w/out/Digitakt_OS1.54_verbplus0.28_delayplus0.28_muteplus0.4.1_digihealth1.2.syx"
+  "path": "/root/w/out/Digitakt_OS1.54_verbplus0.29_delayplus0.28_muteplus0.4.1_digihealth1.2.syx"
  },
- "map": "Digitakt_OS1.54_verbplus0.28_delayplus0.28_muteplus0.4.1_digihealth1.2.syx.map.json"
+ "map": "Digitakt_OS1.54_verbplus0.29_delayplus0.28_muteplus0.4.1_digihealth1.2.syx.map.json"
 }
