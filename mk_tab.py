@@ -3,8 +3,9 @@ import math
 out=[]
 def arr(name,typ,vals): out.append("static const %s %s[%d]={%s};"%(typ,name,len(vals),",".join(str(int(v)) for v in vals)))
 arr("SINT","short",[round(32767*math.sin(2*math.pi*i/256)) for i in range(256)])
-# LOFI: the loop's sample rate, OFF (48 kHz) then 24 kHz .. 800 Hz; a sample's step, Q16
-lf=[48000,24000,16000,12000,9600,8000,6000,4800,4000,3000,2400,2000,1600,1200,1000,800]
+# LOFI: the loop's sample rate, OFF (48 kHz) then 24 kHz .. 4 kHz (0.28; down to 800 Hz before, where the aliasing
+# fed back hard enough to lift the level); a sample's step, Q16
+lf=[48000,24000,20000,18000,16000,14000,12000,11000,10000,9000,8000,7000,6000,5300,4800,4000]
 arr("LOFIHZ","unsigned short",lf)
 arr("LOFIINC","unsigned int",[round(r/48000*65536) for r in lf])
 # LIM: the ceiling for the wet's peak, OFF then -30 .. -10 dBFS. Higher is not offered: one pass through the stock read

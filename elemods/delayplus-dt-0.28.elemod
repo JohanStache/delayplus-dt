@@ -1,9 +1,9 @@
 {
  "elemod": 2,
  "id": "delayplus-dt",
- "version": "0.27",
- "title": "DELAY+ (the stock delay opened up: note grid with triplets, tape-motor TIME, RESO, PUMP, DIFF, LOFI, AGE, LIM ceiling, LOOP, presets, FREEZE, FX track 15)",
- "description": "The Digitakt's own delay, the same code and line, with a second page: RESO (a resonant band in the loop, 200 Hz-4 kHz), PUMP (the delay's level dips on each beat, locked to the sequencer), an all-pass pair in the loop (DIFF), LOFI in the loop, AGE (hiss, drift, a warm curve, loss and dropouts), LIM (a ceiling for the feedback, darker as it builds), LOOP (the delay's output sent back into its input, building and holding past unity), presets on FUNC+H that also set page 1, and FREEZE on YES. TIME always moves as a tape motor. A note grid with triplets for TIME (FUNC+turn TIME). Track 15 automates the delay (live rec on the delay pages) and its mute cuts the input; with MUTE+, SHORT, LAST and KILL. Kept in the pattern; at the defaults it is the stock delay. Works alongside VERB+. Needs seq-events.",
+ "version": "0.28",
+ "title": "DELAY+ (the stock delay opened up: note grid with triplets, tape-motor TIME, RESO, PUMP, LOFI, AGE, LIM ceiling, LOOP, presets, FREEZE, FX track 15)",
+ "description": "The Digitakt's own delay, the same code and line, with a second page: RESO (a resonant band in the loop, 200 Hz-4 kHz), PUMP (the delay's level dips on each beat, locked to the sequencer), LOFI in the loop, AGE (hiss, drift, a warm curve, loss and dropouts), LIM (a ceiling for the feedback, darker as it builds), LOOP (the delay's output sent back into its input, building and holding past unity), presets on FUNC+H that also set page 1, and FREEZE on YES or knob D. TIME always moves as a tape motor. A note grid with triplets for TIME (FUNC+turn TIME). Track 15 automates the delay (live rec on the delay pages) and its mute cuts the input; with MUTE+, SHORT, LAST and KILL. Kept in the pattern; at the defaults it is the stock delay. Works alongside VERB+. Needs seq-events.",
  "category": "Effects",
  "author": "JohanStache + Claude",
  "license": "GPL-2.0-or-later",
@@ -1294,7 +1294,7 @@
     ],
     [
      "hex",
-     "0001000400000b060100040000090900000400000c0301000400070b0c02"
+     "0001000400000b060100040000090900000400000c03010004000d0b0c02"
     ],
     [
      "stock",
@@ -1303,7 +1303,7 @@
     ],
     [
      "hex",
-     "0400000700000a0400000b00010d0500000c0501000400050e0a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c800cd00d200d700dc00e100e7"
+     "0400000700000a0400000b00010d0500000c0501000400090e0a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c800cd00d200d700dc00e100e7"
     ],
     [
      "stock",
@@ -1485,7 +1485,7 @@
     ],
     [
      "hex",
-     "00005555000040000000333300002aab000020000000199a000015550000100000000ccd00000aab00000889000006660000055500000444bb805dc03e802ee025801f40177012c00fa00bb8096007d0064004b003e80320000003240648096a0c8c0fab12c815e218f91c0b1f1a2223252828262b1f2e1130fb33df36ba398c3c563f1741ce447a471c49b44c3f4ebf5133539b55f558425a825cb35ed760eb62f164e866cf68a66a6d6c236dc96f5e70e2725473b575047641776b788479897a7c7b5c7c297ce37d897e1d7e9c7f097f617fa67fd87ff57fff7ff57fd87fa67f617f097e9c7e1d7d897ce37c297b5c7a7c79897884776b7641750473b5725470e26f5e6dc96c236a6d68a666cf64e862f160eb5ed75cb35a82584255f5539b51334ebf4c3f49b4471c447a41ce3f173c56398c36ba33df30fb2e112b1f2826252822231f1a1c0b18f915e212c80fab0c8c096a064803240000fcdcf9b8f696f374f055ed38ea1ee707e3f5e0e6dddddad8d7dad4e1d1efcf05cc21c946c674c3aac0e9be32bb86b8e4b64cb3c1b141aecdac65aa0ba7bea57ea34da1299f159d0f9b189931975a959393dd923790a28f1e8dac8c4b8afc89bf8895877c8677858484a483d7831d827781e3816480f7809f805a8028800b8001800b8028805a809f80f7816481e38277831d83d784a485848677877c889589bf8afc8c4b8dac8f1e90a2923793dd9593975a99319b189d0f9f15a129a34da57ea7beaa0bac65aecdb141b3c1b64cb8e4bb86be32c0e9c3aac674c946cc21cf05d1efd4e1d7dadad8dddde0e6e3f5e707ea1eed38f055f374f696f9b8fcdc00007b6f2c9773e773cf5bc979cf79ef72927bef7bcf2bed6bae39236b6e79a779a4396b5bed7497126a5bad49275fed6b6d2b6a6ba42b736bad388e74925b6f5b6a5bfd5aad5a9272a701c005d012a4000204101511445452a52030"
+     "00006aab000060000000555500004aab0000400000003aab000035550000300000002aab000025550000200000001c440000199a00001555bb805dc04e2046503e8036b02ee02af8271023281f401b58177014b412c00fa0000003240648096a0c8c0fab12c815e218f91c0b1f1a2223252828262b1f2e1130fb33df36ba398c3c563f1741ce447a471c49b44c3f4ebf5133539b55f558425a825cb35ed760eb62f164e866cf68a66a6d6c236dc96f5e70e2725473b575047641776b788479897a7c7b5c7c297ce37d897e1d7e9c7f097f617fa67fd87ff57fff7ff57fd87fa67f617f097e9c7e1d7d897ce37c297b5c7a7c79897884776b7641750473b5725470e26f5e6dc96c236a6d68a666cf64e862f160eb5ed75cb35a82584255f5539b51334ebf4c3f49b4471c447a41ce3f173c56398c36ba33df30fb2e112b1f2826252822231f1a1c0b18f915e212c80fab0c8c096a064803240000fcdcf9b8f696f374f055ed38ea1ee707e3f5e0e6dddddad8d7dad4e1d1efcf05cc21c946c674c3aac0e9be32bb86b8e4b64cb3c1b141aecdac65aa0ba7bea57ea34da1299f159d0f9b189931975a959393dd923790a28f1e8dac8c4b8afc89bf8895877c8677858484a483d7831d827781e3816480f7809f805a8028800b8001800b8028805a809f80f7816481e38277831d83d784a485848677877c889589bf8afc8c4b8dac8f1e90a2923793dd9593975a99319b189d0f9f15a129a34da57ea7beaa0bac65aecdb141b3c1b64cb8e4bb86be32c0e9c3aac674c946cc21cf05d1efd4e1d7dadad8dddde0e6e3f5e707ea1eed38f055f374f696f9b8fcdc00007b6f2c9773e773cf5bc979cf79ef72927bef7bcf2bed6bae39236b6e79a779a4396b5bed7497126a5bad49275fed6b6d2b6a6ba42b736bad388e74925b6f5b6a5bfd5aad5a9272a701c005d012a4000204101511445452a52030"
     ],
     [
      "stock",
@@ -8485,7 +8485,7 @@
  "build": {
   "sources": {
    "dp.s": "7ad8031a52fdbe9aaf50e87e5dac7e24a94c968056e365baa070628bf9e8df73",
-   "dp.c": "0e03ebebf3f62ad9b607c8be231fb8026ad64aecd89527614ab180b473076a55"
+   "dp.c": "6c1baa382ce35cfc596f135fcf8d5bc6ff973b50b9600b3b9903469f48f9facb"
   }
  },
  "signature": null

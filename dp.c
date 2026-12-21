@@ -15,7 +15,7 @@
      B PUMP   the wet's level dips on each beat of RATE and comes back over it, like sidechain compression
      C RATE   the beat PUMP follows: 1/16 1/8T 1/8 1/4T 1/4 1/2 1BAR, locked to the sequencer (track 1's steps)
      D FRZ    FREEZE as a knob (0.25; DIFF until 0.23): up on, down off, the same switch as YES
-     E LOFI   the loop's sample rate, OFF, 24 kHz .. 800 Hz: each repeat comes back grittier
+     E LOFI   the loop's sample rate, OFF, 24 kHz .. 4 kHz: each repeat comes back grittier
      F AGE    one knob for an older, analog echo: hiss in the loop, a slow random drift of the time, a warm
               asymmetric curve on each repeat (even harmonics, a soft clipper when pushed), a loss of top end per
               repeat, and now and then a dropout
@@ -436,12 +436,12 @@ static const u8 PS[NP][7]={
   /* DUB    */ { 1,  0,   4,   0,   0,  11,  6 },   /* tape glide, 1/8D, a little worn */
   /* SPACE  */ { 1,  0,   4,   0,   0,   9,  9 },   /* a space echo: 1/8, dark and old */
   /* WASH   */ { 0,  0,   4,   0,   0,  12,  3 },   /* 1/4, a long soft wash (no more DIFF: LOOP and RESO make the cloud now) */
-  /* DUST   */ { 1,  0,   4,   0,   7,  11, 12 },   /* 1/8D at 4.8 kHz, very worn */
+  /* DUST   */ { 1,  0,   4,   0,  13,  11, 12 },   /* 1/8D at 4.8 kHz, very worn */
   /* SLAP   */ { 2,  0,   4,   0,   0,   0,  4 },   /* a short slap from TIME, one repeat */
   /* TRIPS  */ { 0,  0,   4,   0,   0,   7,  0 },   /* 1/8T ping-pong */
   /* PUMPED */ { 0, 10,   4,   0,   0,  11,  0 },   /* 1/8D pumping on the quarters */
   /* TIDE   */ { 1, 13,   5,   0,   0,  12,  5 },   /* 1/4, a slow tide on the half notes */
-  /* DRIFT  */ { 1,  0,   4,   0,   5,  14, 10 } }; /* 1/4D, smeared, gritty and drifting */
+  /* DRIFT  */ { 1,  0,   4,   0,   9,  14, 10 } }; /* 1/4D, smeared, gritty and drifting */
 /* page 1 for each: TIME, X, WIDTH, FDBK, HPF, LPF (knob value x 256). REV and VOL are never touched. STOCK puts
    back the stock kit's delay page (TIME 23 = 1/8D, X on, WID 127, FDBK 32, HPF 32, LPF 96). */
 static const u16 P1[NP][6]={
