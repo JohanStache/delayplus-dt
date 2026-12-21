@@ -1,7 +1,7 @@
 {
  "elemod": 2,
  "id": "muteplus-dt",
- "version": "0.4",
+ "version": "0.4.1",
  "title": "MUTE+ (how a muted track rings out, on a second TRIG page)",
  "description": "A second TRIG page (press TRIG again) sets how each track rings out when it is muted. Tracks 1-8: STOCK, FADE (the track plays on, fading out over 1/4 note to 2 bars) and CUT (silent at once, a playing note too). Tracks 15 and 16, the FX tracks of DELAY+ and VERB+: RING, SHORT, LAST (delay) and KILL. Kept in the pattern.",
  "category": "Utility",

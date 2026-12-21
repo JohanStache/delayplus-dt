@@ -1,8 +1,8 @@
-# DELAY+ 0.23 for Digitakt MK1 (OS 1.54)
+# DELAY+ 0.24 for Digitakt MK1 (OS 1.54)
 
 By JohanStache + Claude. GPL-2.0-or-later.
 
-DELAY+ is the Digitakt's own delay with a second page of settings. It runs the stock delay code, with the stock line and its DMA. DELAY+ changes only what that code is given: the line's length, the input, and the feedback, filter and VOL values for one block at a time. It also works on the block going back into the line (DIFF, LOFI).
+DELAY+ is the Digitakt's own delay with a second page of settings. It runs the stock delay code, with the stock line and its DMA. DELAY+ changes only what that code is given: the line's length, the input, and the feedback, filter and VOL values for one block at a time. It also works on the block going back into the line (RESO, AGE, LOFI).
 
 With every page-2 setting at its default, the delay is the stock one, sample for sample.
 
@@ -27,13 +27,14 @@ Send one of these the usual way:
 
 | File | What's in it | The unit shows |
 |---|---|---|
-| `build/Digitakt_OS1.54_delayplus0.23_muteplus0.4_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.23, MUTE+ 0.4, digihealth 1.2 | **DPLP** |
-| `build/Digitakt_OS1.54_verbplus0.26_delayplus0.23_muteplus0.4_digihealth1.2.syx` | the same plus VERB+ 0.26 | **VDPU** |
+| `build/Digitakt_OS1.54_delayplus0.24_muteplus0.4.1_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.24, MUTE+ 0.4.1, digihealth 1.2 | **DPLQ** |
+| `build/Digitakt_OS1.54_verbplus0.27_delayplus0.24_muteplus0.4.1_digihealth1.2.syx` | the same plus VERB+ 0.27 | **VDPV** |
 
-The mod itself is `elemods/delayplus-dt-0.23.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
+The mod itself is `elemods/delayplus-dt-0.24.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
 
 ### Changes
 
+- **0.24:** lighter on the CPU, for the freeze some units showed with a lot running. With RESO, PUMP, LOFI, AGE, LIM and LOOP all on, the mod's own code went from ~12,000 to ~8,700 cycles a block (emulator, a loud tone, FDBK 127; 0.23 with DIFF on as well). DIFF is gone: page 2's D and track 15's AMP D are empty, LFO DEST skips it, and the presets that used it now leave it out; old kits load as before, their DIFF ignored. LOOP's way back runs in assembly (~3,760 → ~2,590), with the same output as 0.23 sample for sample. RESO's level hold and its peak ride inside the filter's own loop (~2,850 → ~2,200); the hold now reacts one block later (0.7 ms). AGE's hiss lives in the echoes: its level follows the delay's output (full with repeats at −12 dBFS or louder, down to 1/8 in the gaps), darkened by a ~2 kHz low pass, one hiss for both channels; the dropouts and the curve share one pass, and samples under −66 dBFS skip the curve (it leaves them as they are anyway). AGE costs about the same as before (~3,040, was ~2,780) for the extra.
 - **0.23:** LFO: The LFO page of track 15 (its LFO page) moves the delay's own parameters. SPD, MULT, FADE, WAVE, PHAS, MODE and DEPTH work as on the stock LFO: a cycle takes 2048 / (SPD x MULT) steps at the tempo (the dotted MULTs at 120 BPM); WAVE TRI SINE SQR SAW EXP RMP RND; MODE FREE, TRIG (restarts at PHAS on each of the track's trigs), HOLD, ONE (one cycle) and HALF; FADE negative fades in, positive fades out after a trig. DEST lists the delay's parameters (TIME RESO LOFI AGE HPF LPF LIMIT LOOP FDBK PUMP RATE DIFF WIDTH REV VOL) and takes them without a confirm. DEPTH 63 swings the parameter half its range each way around its knob or its lock. Every LFO knob locks and live-records as usual. DEST is kept in the low byte of the firmware's own DEST value, which the firmware reads as none, so the stock MIDI LFO stays idle.
 - **0.22:** THROW: with MUTE+ 0.4's INPUT set to THROW (TRIG 2/2 of track 15), the delay's input opens only on track 15's trigs, for each trig's LEN (its own, or the track's; INF stays open), with ~5 ms fades. Trig conditions and probability decide as usual; the mute still closes it; MUTE+'s ring-out type decides the tail each time it closes.
 - **0.21:** RESO's box on track 15's FLTR page draws a resonant peak under the value, moving from left (200 Hz) to right (4 kHz) with RESO; OFF is a flat line.
@@ -85,7 +86,7 @@ The settings layout changed in 0.3, so page-2 settings saved with 0.1 or 0.2 wil
 | A | RESO | a resonant band in the loop: OFF, 200 Hz to 4 kHz. Each repeat gets +9 dB at that frequency, so the echoes narrow to its pitch; with FDBK or LOOP up they ring at it. See below. | OFF |
 | B | PUMP | how far the delay's level dips on each beat. It comes back up over the beat, like sidechain compression. 100 % is silent on the beat. | OFF |
 | C | RATE | the beat PUMP follows: 1/16, 1/8T, 1/8, 1/4T, 1/4, 1/2, 1BAR (3 detents per step) | 1/4 |
-| D | DIFF | two all-passes in the loop (2 to 5 ms). Each repeat is smeared more than the last: about 30 taps on the first repeat, 360 on the second, then a wash. | OFF |
+| D | — | empty (DIFF until 0.23, removed in 0.24 for the CPU) | |
 | E | LOFI | the loop's sample rate: OFF, 24 kHz down to 800 Hz. No filter, so it aliases on purpose, and each repeat comes back grittier. | OFF |
 | F | AGE | an older, analog echo, on one knob: hiss, drift, a warm curve, loss and dropouts all rise together. See below. | OFF |
 | G | LIM | a ceiling for the feedback: OFF, or −30 to −10 dBFS (the wet's peak). See below. | OFF |
@@ -109,7 +110,7 @@ LOOP sends the delay's output back into its input, beside FDBK's own loop. On th
 
 ### RESO
 
-RESO is a state-variable filter (Q 4) on the block going into the line, its band added back on top: a +9 dB bell, not a band-pass, so the echoes stay full. Each repeat goes through it once more. With FDBK or LOOP high, the band reaches full level first and the delay rings at that pitch; sweep it for the dub siren. When it rings past the ceiling (LIM's, or −14 dBFS), the boost backs off and the band's level is held at that ceiling, so it sits with LOOP in the mix (−12 to −14 dBFS in the emulator). Since 0.15 the filter runs on the EMAC, like DIFF. FUNC+turn sets it to OFF.
+RESO is a state-variable filter (Q 4) on the block going into the line, its band added back on top: a +9 dB bell, not a band-pass, so the echoes stay full. Each repeat goes through it once more. With FDBK or LOOP high, the band reaches full level first and the delay rings at that pitch; sweep it for the dub siren. When it rings past the ceiling (LIM's, or −14 dBFS), the boost backs off and the band's level is held at that ceiling, so it sits with LOOP in the mix (−12 to −14 dBFS in the emulator). Since 0.15 the filter runs on the EMAC; since 0.24 the hold runs inside it too, a block behind (0.7 ms). FUNC+turn sets it to OFF.
 
 ### PUMP
 
@@ -125,7 +126,7 @@ AGE turns several small things up together, from clean at 0 to a worn tape echo 
 
 - **Warm curve.** Each repeat passes a soft curve, x − k·x|x|, with less on the negative side than the positive. Because it's lopsided, it adds even harmonics as well as odd ones, the way tape and transistors do; the stock clipper only adds odd ones. Pushed hard, the curve flattens into a soft clipper. It compounds: each repeat is a little thicker than the last.
 - **Loss.** The stock LPF in the loop comes down by up to 30 (2 per step), so each repeat is a little darker. The HPF is kept at 6 or more, which clears the DC the lopsided curve makes. Both are the stock filters, moved for one block at a time, so they cost nothing per sample.
-- **Hiss.** Quiet noise is added to what goes back into the line, so it builds with the repeats like tape hiss. It is −84 to −64 dBFS on the line's input (about −69 dBFS on the wet at 100 % with FDBK 32).
+- **Hiss.** Quiet, dark noise (low passed at ~2 kHz) is added to what goes back into the line, so it builds with the repeats like tape hiss, a little more each generation. Since 0.24 it lives in the echoes: its level follows the delay's output, full while repeats play at −12 dBFS or louder and down to 1/8 (−18 dB) in the gaps, so it rises and fades with the tail instead of sitting on top. In the emulator the gaps sit about 13 dB under 0.23's steady hiss bed.
 - **Drift.** The delay time wanders slowly and at random, never repeating, like a tired motor or a BBD's clock: a new aim every ~0.75 s, glided to. It reaches up to ±72 samples, a few cents at that speed.
 - **Dropouts**, from 40 % up. Now and then the repeat going into the line sags by up to 6 dB for 10–30 ms, with soft edges: every ~6 s at 40 %, every ~2 s at 100 %.
 
@@ -164,7 +165,7 @@ Track 15 is the delay's automation track. There is nothing to set up: it is link
 | A | TIME | FDBK |
 | B | RESO | PUMP |
 | C | LOFI | RATE |
-| D | AGE | DIFF |
+| D | AGE | — (DIFF until 0.23) |
 | E | HPF (one filter box with F) | X (ping-pong) |
 | F | LPF | WIDTH |
 | G | LIMIT | REV (the send to the reverb) |
@@ -202,15 +203,15 @@ Feedback is given in dB per repeat (FDBK 64 = 0 dB).
 | Preset | Page 2 | Page 1 (TIME / X / WID / FDBK / HPF / LPF) |
 |---|---|---|
 | STOCK | all defaults | 23 (1/8D) / ON / 127 / 32 (−6 dB) / 32 / 96 (the stock kit's delay page) |
-| DUB | TAPE, DIFF 13 %, AGE 40 %, grid 1/8D | 23 / ON / 127 / 51 (−2 dB) / 40 / 68 |
+| DUB | TAPE, AGE 40 %, grid 1/8D | 23 / ON / 127 / 51 (−2 dB) / 40 / 68 |
 | SPACE | TAPE, AGE 60 %, grid 1/8 (a space echo) | 15 / OFF / 64 / 48 (−2.5 dB) / 30 / 60 |
-| WASH | DIFF 87 %, AGE 20 %, grid 1/4 | 31 / ON / 127 / 57 (−1 dB) / 30 / 80 |
-| DUST | TAPE, DIFF 20 %, LOFI 4.8 kHz, AGE 80 %, grid 1/8D | 23 / ON / 96 / 48 (−2.5 dB) / 40 / 64 |
+| WASH | AGE 20 %, grid 1/4 | 31 / ON / 127 / 57 (−1 dB) / 30 / 80 |
+| DUST | TAPE, LOFI 4.8 kHz, AGE 80 %, grid 1/8D | 23 / ON / 96 / 48 (−2.5 dB) / 40 / 64 |
 | SLAP | JUMP, AGE 27 %, from TIME (3, about 1/32), one repeat | 3 / OFF / 64 / 0 / 20 / 100 |
 | TRIPS | grid 1/8T, ping-pong | 15 / ON / 127 / 40 (−4 dB) / 32 / 90 |
-| PUMPED | PUMP 67 % on the quarters, DIFF 13 %, grid 1/8D | 23 / ON / 127 / 45 (−3 dB) / 32 / 90 |
-| TIDE | TAPE, PUMP 87 % on the half notes, DIFF 40 %, AGE 33 %, grid 1/4 | 31 / ON / 127 / 54 (−1.5 dB) / 32 / 72 |
-| DRIFT | TAPE, DIFF 40 %, LOFI 8 kHz, AGE 67 %, grid 1/4D | 47 / ON / 127 / 54 (−1.5 dB) / 40 / 72 |
+| PUMPED | PUMP 67 % on the quarters, grid 1/8D | 23 / ON / 127 / 45 (−3 dB) / 32 / 90 |
+| TIDE | TAPE, PUMP 87 % on the half notes, AGE 33 %, grid 1/4 | 31 / ON / 127 / 54 (−1.5 dB) / 32 / 72 |
+| DRIFT | TAPE, LOFI 8 kHz, AGE 67 %, grid 1/4D | 47 / ON / 127 / 54 (−1.5 dB) / 40 / 72 |
 
 - TIME always moves as TAPE now, so the presets' glide setting no longer applies (SLAP's JUMP slides too).
 - Each step loads at once, so browsing passes through the presets in between. Their page-1 values get set along the way, then the one you stop on sets its own.
@@ -241,15 +242,26 @@ These figures are cycles per audio block, statically estimated in digiemu with t
 | FREEZE | ~600 | +21 % | 0.4 % |
 | LOFI | ~740 | +26 % | 0.4 % |
 | RESO | ~2,160 (0.14: ~3,930) | +75 % | 1.3 % |
-| DIFF | ~2,100 (0.4: ~3,100) | +73 % | 1.3 % |
 | AGE (100 %, loop playing) | ~2,340 | +81 % | 1.4 % |
 | everything on | ~5,000–5,200 (0.4: ~6,230) | +175 % | 3.1 % |
 
 Page 2 itself costs nothing extra on the UI side since 0.5: digihealth's CPU reads the same with it open as on the stock pages.
 
-AGE's cost is its curve and hiss, worked on every sample; its loss and DC trap move the stock filters instead and cost nothing. DIFF is two all-passes on both channels at the full rate; since 0.5 they run on the EMAC, the way the stock delay's own loop does. One all-pass would cost about half, but it sounded sparse in the tests: 8 taps 5 ms apart on the first repeat, a flam rather than a smear.
+AGE's cost is its curve and hiss, worked on every sample; its loss and DC trap move the stock filters instead and cost nothing. DIFF (until 0.23) was two all-passes on both channels at the full rate; since 0.5 they ran on the EMAC, the way the stock delay's own loop does. One all-pass would cost about half, but it sounded sparse in the tests: 8 taps 5 ms apart on the first repeat, a flam rather than a smear.
 
 Use digihealth's CPU page on hardware for the real numbers.
+
+### 0.24 against 0.23 (the mod's own code only, cycles a block, a loud 220 Hz tone, FDBK 127)
+
+| Setting | 0.23 | 0.24 |
+|---|---|---|
+| nothing on | 55 | 29 |
+| RESO | 2,852 | 2,204 |
+| LOOP | 3,759 | 2,585 (identical output) |
+| AGE | 2,781 | 3,042 (hiss in the echoes, low passed) |
+| DIFF | 1,746 | gone |
+| RESO PUMP LOFI AGE LIM LOOP | 10,319 | 8,692 |
+| the same plus DIFF (0.23) | 11,963 | — |
 
 ## Limits
 
@@ -270,7 +282,6 @@ Use digihealth's CPU page on hardware for the real numbers.
 | JUMP 1/4 → 1/8 with a tone | the wet falls 0.40 → 0.19 → 0.10 → 0.00, moves, then 0.13 → 0.15 → 0.42: no hard edge |
 | Back to stock from TAPE | the glide is handed back where it is, then lands on the stock length |
 | PUMP 100 % at 1/4, 98 BPM | the output dips every ~612 ms (one beat); at 1/8 every ~300 ms; the delay's VOL swings 110 → 1 |
-| DIFF 100 %, one click | 30 taps above 10 % on the first repeat, 361 on the second (the same with 0.5's EMAC loop) |
 | FDBK calibration | open filters: FDBK 32 −6.0 dB, 48 −2.5, 60 −0.6, 64 0.0, 72 +1.0 dB a repeat |
 | LIM with FDBK 78 (+1.8 dB a repeat), a tone burst at 1/16 (0.2) | ceiling −12 dB: the peak holds at −12 to −13 dBFS, FDBK settles near 68, LPF 96 → 61; ceiling −24 dB: −23 to −25 dBFS; OFF: runs away to −2.6 dBFS as stock |
 | One echo of a 440 Hz tone, rising level (0.3.1) | wet −12.6 dBFS: −38 dB of harmonics; −7.2: −32 dB; −2.5: −25 dB; from about −1 dBFS up it pins at 0 dBFS |

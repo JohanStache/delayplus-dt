@@ -22,6 +22,7 @@ static int ccs_draw(u8*fbp,const unsigned*sig,const char*const*nm,char vals[8][6
   if(!ccl_box(w,sig)||!ccs_page(w)) return 0;
   for(int k=0;k<8;k++){ int bx=21+26*(k&3), by= k<4? 14 : 41;
     for(int x=bx+1;x<=bx+21;x++) for(int y=by;y<=by+14;y++) ccs_clr(w,x,y);
+    if(!nm[k][0]) for(int x=bx-2;x<=bx+24;x++) for(int y=by-2;y<=by+16;y++) ccs_clr(w,x,y);   /* an empty knob: no box either */
     if(!nm[k][0]){ int x0=CCX(k)-2; for(int x=x0;x<x0+24;x++) w[x*2]&= k<4? ~0x1fu : 0x07ffffffu; continue; }   /* an empty knob */
     const char*v=vals[k]; int n=0; while(v[n]) n++;
     if(n*6-1<=19) t57(bx+11-(n*6-1)/2,by+1,v); else t35(bx+11-(n*4-1)/2,by+2,v);   /* the small font when it would not fit */

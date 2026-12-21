@@ -14,7 +14,7 @@
               the wet dips for ~3 ms and comes back at the new length)
      B PUMP   the wet's level dips on each beat of RATE and comes back over it, like sidechain compression
      C RATE   the beat PUMP follows: 1/16 1/8T 1/8 1/4T 1/4 1/2 1BAR, locked to the sequencer (track 1's steps)
-     D DIFF   two all-passes in the loop: each repeat is smeared more than the last, into a wash
+     D --     (DIFF until 0.23: gone in 0.24, too heavy for the CPU next to the rest)
      E LOFI   the loop's sample rate, OFF, 24 kHz .. 800 Hz: each repeat comes back grittier
      F AGE    one knob for an older, analog echo: hiss in the loop, a slow random drift of the time, a warm
               asymmetric curve on each repeat (even harmonics, a soft clipper when pushed), a loss of top end per
@@ -52,7 +52,7 @@ static const u8 SO[S_N]={0,16,2,8,12,20,29,25};            /* where each starts 
 static const u8 SD[S_N]={0,0,4,0,0,0,0,0};                   /* defaults: all stock (RATE 1/4) */
 static const u8 SMAX[S_N]={0,15,6,15,15,15,15,15};   /* GLIDE is TAPE always now (0.11): its bits are spare */
 static const char *SN[S_N]={"GLID","PUMP","RATE","DIFF","LOFI","GRID","AGE","LIM"};
-static const signed char KS[8]={-4,S_PUMP,S_PRATE,S_DIFF,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-2 empty, -3 LOOP, TYPE on FUNC) */
+static const signed char KS[8]={-4,S_PUMP,S_PRATE,-2,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-2 empty, -3 LOOP, TYPE on FUNC) */
 #define B_FRZ 24
 static volatile u16* flg(int t){ u8*p=PATP; return p? (volatile u16*)(p+911*t+0x382) : 0; }
 static int bit(int k){ volatile u16*f=flg(k>>1); return f? (*f>>(14+(k&1)))&1 : 0; }
@@ -83,7 +83,7 @@ static void reload(void){                                        /* the settings
   for(int i=0;i<S_N;i++){ int v= i==S_AGE? (int)((w>>29)|(((w>>5)&1)<<3)) : (int)((w>>SO[i])&((1u<<SB[i])-1));
     v^=SD[i]; if(v>SMAX[i]) v=SMAX[i]; S[i]=v; }
   frz=(w>>B_FRZ)&1; loopv=lget(); colv=cget(); mread();
-  if(colv||loopv||S[S_GLIDE]||S[S_PUMP]||S[S_GRID]||S[S_DIFF]||S[S_LOFI]||S[S_AGE]||S[S_LIM]||frz) isdef=0; }
+  if(colv||loopv||S[S_GLIDE]||S[S_PUMP]||S[S_GRID]||S[S_LOFI]||S[S_AGE]||S[S_LIM]||frz) isdef=0; }
 
 /* GRID: 1/64 1/32T 1/32 1/16T 1/32D 1/16 1/8T 1/16D 1/8 1/4T 1/8D 1/4 1/2T 1/4D 1/2, in 48ths of a beat */
 static const u8 GRID48[16]={0,3,4,6,8,9,12,16,18,24,32,36,48,64,72,96};
@@ -116,7 +116,7 @@ static int ccson, ccvon, vacc[9], lfoon, dacc;                                /*
 #define REC_LOCK  ((void(*)(void*,int,int,int))0x40015ae8)
 /* 16 slots: CC VAL 1-8 (the FLTR page, params 148-155, lock slots 25-32) and CC SELECT 1-8 (the AMP page, params
    156-163, lock slots 33-40). The performance layout (0.20): FLTR is TIME RESO LOFI AGE / HPF+LPF (one filter
-   box) LIMIT LOOP, AMP is FDBK PUMP RATE DIFF / X WIDTH REV VOL. Each drives a page-1 value (K_PAR: its offset in the
+   box) LIMIT LOOP, AMP is FDBK PUMP RATE -- / X WIDTH REV VOL. Each drives a page-1 value (K_PAR: its offset in the
    delay's settings), a page-2 setting (K_SET), RESO or LOOP. */
 enum { A_TIME, A_RESO, A_LOFI, A_AGE, A_HPF, A_LPF, A_LIM, A_LOOP, A_FDBK, A_PUMP, A_RATE, A_DIFF, A_X, A_WID, A_REV, A_VOL, A_N };
 enum { K_PAR, K_SET, K_RESO, K_LOOP };
@@ -132,8 +132,8 @@ static int lk(u8*p,int st,int k){ u8*a=p+0x38F0+FXT*6965+(st*54+25+k)*2; return 
 /* the LFO page (0.23): its DEST list, the delay's parameters (X, a switch, is left out) */
 #define LFO_KIT 0x83c                                             /* track 15's LFO page in the kit */
 #define LFO_ND  16
-static const u8 LD[LFO_ND]={0,A_TIME,A_RESO,A_LOFI,A_AGE,A_HPF,A_LPF,A_LIM,A_LOOP,A_FDBK,A_PUMP,A_RATE,A_DIFF,A_WID,A_REV,A_VOL};
-static const char *const LDN[LFO_ND]={"---","TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP","FDBK","PUMP","RATE","DIFF","WIDTH","REV","VOL"};
+static const u8 LD[LFO_ND]={0,A_TIME,A_RESO,A_LOFI,A_AGE,A_HPF,A_LPF,A_LIM,A_LOOP,A_FDBK,A_PUMP,A_RATE,0,A_WID,A_REV,A_VOL};   /* 12: DIFF until 0.23, now none (saved DESTs keep their places) */
+static const char *const LDN[LFO_ND]={"---","TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP","FDBK","PUMP","RATE","---","WIDTH","REV","VOL"};
 static int lfoT=-1;                                               /* TIME moved by the LFO (8.8), for dp_time; -1 none */
 #include "lfo.h"
 void dp_gen(int track,int step,int first,unsigned*trig){ (void)trig;
@@ -164,11 +164,12 @@ void dp_fnotes(int track,int step,signed char*notes){ if(track!=FXT) return; lfo
    holds instead of clipping; pulled back, it dies away. 96 is unity (FDBK at 0), 127 is +3 dB a trip. */
 #define LOOPUREF 16384
 static const u16 LOOPG[128]={0,518,537,557,578,599,621,644,668,693,719,745,773,801,831,862,894,927,961,997,1034,1072,1112,1153,1196,1240,1286,1333,1383,1434,1487,1542,1599,1658,1720,1783,1849,1918,1989,2063,2139,2218,2300,2385,2474,2565,2660,2759,2861,2967,3077,3191,3309,3431,3558,3690,3827,3969,4115,4268,4426,4590,4760,4936,5119,5308,5505,5709,5920,6139,6366,6602,6847,7100,7363,7636,7918,8211,8515,8831,9158,9497,9848,10213,10591,10983,11390,11812,12249,12703,13173,13661,14166,14691,15235,15799,16384,16568,16753,16941,17131,17323,17517,17713,17911,18112,18315,18520,18728,18938,19150,19364,19581,19801,20022,20247,20474,20703,20935,21169,21407,21646,21889,22134,22382,22633,22887,23143};   /* LOOP's gain, Q15: 1 = -30 dB .. 96 = unity .. 127 = +3 dB */
-static int lw[64], lhp[2], llp[2], lenv, lg;                     /* last block's wet; filter states; level; gain now */
+static int lw[64], lst[4], lenv, lg;                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
+void lp_run(int*lw,int*in,int*out,int*st,int a,int g0,int gstep);   /* dp.s (0.24) */
 static int lbuf[64];
 static int *loopmix(int *in){
   int L=loopv; if(mtyp&&mmuted()) L=0;                            /* SHORT LAST KILL: LOOP goes too */
-  if(frz||(!L&&!lg)){ if(lenv|lg|lhp[0]|llp[0]){ lenv=lg=0; lhp[0]=lhp[1]=llp[0]=llp[1]=0; for(int i=0;i<64;i++) lw[i]=0; } return in; }
+  if(frz||(!L&&!lg)){ if(lenv|lg|lst[0]|lst[2]){ lenv=lg=0; lst[0]=lst[1]=lst[2]=lst[3]=0; for(int i=0;i<64;i++) lw[i]=0; } return in; }
   int C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
   int pk=0; for(int i=0;i<64;i+=4){ int x=lw[i]; if(x<0) x=-x; if(x>pk) pk=x; x=lw[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
   if(pk>lenv) lenv=pk; else lenv-=lenv>>7;                       /* instant up, ~90 ms down */
@@ -177,13 +178,7 @@ static int *loopmix(int *in){
   int q=(lenv>>8)/((C>>16)+1)*2-256; if(q<0) q=0; if(q>256) q=256;      /* 0 at -6 dB under it, 256 at it */
   int a=256-((q*225)>>8);                                         /* the low pass, Q8: open .. ~1 kHz */
   int g0=lg, st=(g-g0)>>5; lg=g;
-  for(int i=0;i<64;i+=2){ g0+=st;
-    for(int c=0;c<2;c++){ int x=lw[i+c]>>10;                     /* 22 bits from here: no overflow below */
-      lhp[c]+=(x-lhp[c])>>6; x-=lhp[c];                           /* low cut */
-      llp[c]+=((x-llp[c])*a)>>8;                                  /* low pass */
-      int r=llp[c]*(g0>>5), y=in[i+c]+r;                          /* back to full scale, times the gain */
-      if(((in[i+c]^y)&(r^y))<0) y= r<0? (int)0x80000001 : 0x7fffffff;   /* saturate */
-      lbuf[i+c]=y; } }
+  lp_run(lw,in,lbuf,lst,a,g0,st);                                /* low cut, low pass, the gain, saturated (dp.s) */
   return lbuf; }
 int dp_pre(u8 **slot){
   static int cnt; u8 *par=*slot;
@@ -197,7 +192,7 @@ int dp_pre(u8 **slot){
       case K_SET: { int i=AA[k]; S[i]=adec(v,SMAX[i]); } break;
       case K_RESO: colv=v>>8; break;
       case K_LOOP: loopv=v>>8; break; } }
-    if(any && (S[S_PUMP]||S[S_LOFI]||S[S_AGE]||S[S_LIM]||S[S_DIFF]||colv||loopv||aut[A_TIME]>=0)) isdef=0; }
+    if(any && (S[S_PUMP]||S[S_LOFI]||S[S_AGE]||S[S_LIM]||colv||loopv||aut[A_TIME]>=0)) isdef=0; }
   /* the LFO page (0.23): its output added to DEST's value, the knob's or the lock playing */
   { int o=lfo_block(); lfoT=-1;
     if(o){ int a=LD[lfo_dest()]; u8*k=KITP; isdef=0;
@@ -285,39 +280,34 @@ int dp_time(int T){
   return len<<8;
 }
 
-/* jsr from 0x40071fbc, just after the stock delay: DIFF and LOFI on what goes into the line, DUCK on the wet */
-/* DIFF: two Schroeder all-passes in a row on each channel (L 113+211, R 127+229 samples, ~2-5 ms), g Q16 */
-#define AL1 113
-#define AL2 211
-#define AR1 127
-#define AR2 229
-static int al1[AL1], al2[AL2], ar1[AR1], ar2[AR2], il1, il2, ir1, ir2;
+/* jsr from 0x40071fbc, just after the stock delay: AGE, RESO and LOFI on what goes into the line, DUCK on the wet */
 static unsigned lacc; static int hl_, hr_;
-/* both stages over one channel of the block (x steps 2), in runs up to whichever ring ends first; the samples
-   themselves go through ap_run (dp.s), on the EMAC */
-void ap_run(int *x,int *p,int *q,int m,int g,int g2);
-static void ap2(int *x,int *r1,int n1,int *i1,int *r2,int n2,int *i2,int g){
-  int *p=r1+*i1, *q=r2+*i2, *e1=r1+n1, *e2=r2+n2, n=32, g2=g-(g>>3);
-  while(n){ int m=e1-p, m2=e2-q; if(m2<m) m=m2; if(m>n) m=n; n-=m;
-    ap_run(x,p,q,m,g,g2); x+=2*m; p+=m; q+=m;
-    if(p==e1) p=r1; if(q==e2) q=r2; }
-  *i1=p-r1; *i2=q-r2; }
-/* AGE on the block going into the line: the warm curve, the hiss, and the dropouts. The loss and the DC trap are the
-   stock filters in the loop, moved in dp_pre: nothing to run here for them. */
-static int dog=4096, dotgt=4096, dolen; static unsigned hs=99991;
-/* the warm curve: x - k x|x| (0.6 k below 0), flat past its top; it and the hiss run in ag_run (dp.s, 0.16) */
+/* AGE on the block going into the line: the warm curve, the hiss, and the dropouts, all in one pass (ag_run, dp.s).
+   The loss and the DC trap are the stock filters in the loop, moved in dp_pre: nothing to run here for them.
+   0.24: the hiss lives in the echoes. Its level follows the delay's own output (peak, instant up, ~90 ms down): full
+   with a repeat at -12 dBFS or louder, down to 1/8 in the gaps, so it rides with the repeats and fades with the tail
+   instead of sitting on top as a steady bed; a one-pole low pass darkens it towards tape. One hiss for both channels:
+   half the work, and X and the repeats spread it. Going in with every repeat,
+   it builds up a little more on each generation, as copies of copies do. */
+static int dog=4096, dotgt=4096, dolen, henv, hnl; static unsigned hs=99991;
 void ag_run(int *b,int *par);
 static void age(int *b,int a){
   int k=AGEK[a], kn=(k*154)>>8, xp=AGEXP[a], yp=AGEYP[a], xn=AGEXN[a], yn=AGEYN[a], h=AGEHS[a];
-  int par[11]={1664525,1013904223,fxm_g,k,kn,xp,yp,xn,yn,h,(int)hs};  /* fxm_g < 4096: track 15 muted, the hiss goes with the input */
-  ag_run(b,par); unsigned r=(unsigned)par[10]; hs=r;               /* the curve and the hiss, in assembly */
-  /* dropouts: now and then a repeat sags up to 6 dB for 10-30 ms, in and out over ~1.3 ms */
+  { int *o=DL_WET, pk=0;                                           /* the echoes' level: every 4th pair is plenty */
+    for(int i=0;i<64;i+=8){ int x=o[i]; if(x<0) x=-x; if(x>pk) pk=x; x=o[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
+    if(pk>henv) henv=pk; else henv-=henv>>7; }
+  int e=henv>>15; if(e>4096) e=4096;
+  int hg=(fxm_g*(512+((e*7)>>3)))>>12;                            /* 1/8 .. 1, and track 15's mute (fxm_g) */
+  /* dropouts: now and then a repeat sags up to 6 dB for 10-30 ms, in and out over ~1.3 ms (decided on last block's noise) */
+  unsigned r=hs;
   if(dolen>0){ if(--dolen==0) dotgt=4096; }
   else if(AGEDO[a] && (int)((r>>8)&0xffff)<AGEDO[a]){ dotgt=2048+(int)((r>>3)&2047); dolen=15+(int)((r>>12)&31); }
-  if(dog!=4096||dotgt!=4096){ int g0=dog, st=(dotgt-dog)>>1; if(st>2048) st=2048; if(st<-2048) st=-2048;
-    int g1=dog+st, s32=(g1-g0)>>5;
-    for(int i=0;i<64;i+=2){ b[i]=(b[i]>>12)*g0; b[i+1]=(b[i+1]>>12)*g0; g0+=s32; }
-    dog=g1; } }
+  int drop=0, g1=dog, s32=0;
+  if(dog!=4096||dotgt!=4096){ int st=(dotgt-dog)>>1; if(st>2048) st=2048; if(st<-2048) st=-2048;
+    g1=dog+st; s32=(g1-dog)>>5; drop=1; }
+  int par[17]={1664525,1013904223,hg,k,kn,xp,yp,xn,yn,h,(int)hs, drop,dog,s32,hnl,0,0};
+  ag_run(b,par); hs=(unsigned)par[10]; hnl=par[14];   /* curve, hiss, sag: assembly */
+  dog=g1; }
 /* RESO (0.11): a resonant band in the loop, on the block going into the line, so each repeat goes through it once
    more: the echoes narrow to its pitch as they fade, and with FDBK or LOOP up they ring and whistle at it. A
    state-variable filter (Chamberlin), Q 4, its band added back on top (+9 dB at the centre): a bell, not a band-pass,
@@ -329,7 +319,7 @@ static const u16 RESOHZ[128]={0,200,205,210,215,220,225,231,236,242,248,254,260,
 #define RQ 1024                                                   /* 1/Q, Q12: Q 4 */
 #define RK 1843                                                   /* the band back on top, Q12: (2.8-1)/Q, +9 dB */
 static int rst[4], rf, rk, renv, benv, rgr=32768;                        /* lp,bp left; lp,bp right; f; k; level; the hold */
-void rs_run(int *x,int *st,int n,int f,int q,int k,int kstep);    /* dp.s: the filter on the EMAC */
+void rs_run(int *x,int *st,int n,int f,int q,int k,int kstep,int g,int gstep,int *pk);    /* dp.s: the filter on the EMAC */
 static void reso(int *b){
   int ft= colv? RESOF[colv] : rf, kt= colv? RK : 0, gt=32768, C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
   if(colv){ int *o=DL_WET, pk=0;                                   /* ringing: the boost backs off at the ceiling */
@@ -340,19 +330,16 @@ static void reso(int *b){
   if(!colv && !rk && rgr==32768){ if(rst[0]|rst[1]|rst[2]|rst[3]) rst[0]=rst[1]=rst[2]=rst[3]=0; rf=0; return; }
   if(!rf) rf=ft; rf+=(ft-rf)>>3;                                   /* the frequency glides: no zipper */
   int k0=rk, st=(kt-k0)>>5; rk=kt;                                 /* on and off over a block */
-  if(k0||kt){ rs_run(b,rst,32,rf<<19,RQ<<19,k0<<19,st<<19); rs_run(b+1,rst+2,32,rf<<19,RQ<<19,k0<<19,st<<19); }
-  else rst[0]=rst[1]=rst[2]=rst[3]=0;
-  if(colv){ int pk=0; for(int i=0;i<64;i++){ int x=b[i]; if(x<0) x=-x; if(x>pk) pk=x; }   /* and what goes round is held */
-    if(pk>benv) benv=pk; else benv-=benv>>7;                         /* at it: peaks of this very block, ~90 ms back */
-    { int Cb=C/32*15;                                                /* the line comes back ~4.5 dB louder; 2 dB under that lands on the ceiling */
-      if(benv>Cb){ int gr=Cb/((benv>>15)+1); if(gr<32768) gt=gr; } } }
-  { int g0=rgr, gs=(gt-g0)>>5; rgr=gt;                              /* the hold, ramped across the block */
-    if(g0<32768||gt<32768){ int g=g0>>1; gs>>=1; for(int i=0;i<64;i+=2){ b[i]=(b[i]>>14)*g; b[i+1]=(b[i+1]>>14)*g; g+=gs; } } } }
+  if(colv){ int Cb=C/32*15;                                       /* what goes round is held at the ceiling: the line comes */
+    if(benv>Cb){ int gr=Cb/((benv>>15)+1); if(gr<32768) gt=gr; } }  /* back ~4.5 dB louder, 2 dB under that lands on it */
+  int G0= rgr>=32768? 0x7fffffff : rgr<<16, G1= gt>=32768? 0x7fffffff : gt<<16; rgr=gt;
+  if(k0||kt||colv||G0!=0x7fffffff||G1!=0x7fffffff){ int pk=0;     /* the filter, the hold's gain and its peak, one pass */
+    rs_run(b,rst,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk); rs_run(b+1,rst+2,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk);
+    if(colv){ if(pk>benv) benv=pk; else benv-=benv>>7; } }       /* peaks ~90 ms back, for the next block's gain (0.7 ms on) */
+  else rst[0]=rst[1]=rst[2]=rst[3]=0; }
 void dp_post(void){
   int *b=DL_LINEIN;
   if(loopv||lg) for(int i=0;i<64;i++) lw[i]=DL_WET[i];             /* LOOP: this block's wet, for the next input */
-  if(S[S_DIFF]){ int g=S[S_DIFF]*100215302;                      /* Q31, 15 = 0.70 (the second stage 7/8 of it) */
-    ap2(b,al1,AL1,&il1,al2,AL2,&il2,g); ap2(b+1,ar1,AR1,&ir1,ar2,AR2,&ir2,g); }
   if(S[S_AGE]&&!frz) age(b,S[S_AGE]);
   if(!frz) reso(b);
   if(S[S_LOFI]){ unsigned inc=LOFIINC[S[S_LOFI]];
@@ -429,15 +416,15 @@ static const char *PN[NP]={"STOCK","DUB","SPACE","WASH","DUST","SLAP","TRIPS","P
 static const u8 PS[NP][7]={
   /*          GLID PUMP RATE DIFF LOFI GRID AGE */
   /* STOCK  */ { 0,  0,   4,   0,   0,   0,  0 },
-  /* DUB    */ { 1,  0,   4,   2,   0,  11,  6 },   /* tape glide, 1/8D, a little worn */
+  /* DUB    */ { 1,  0,   4,   0,   0,  11,  6 },   /* tape glide, 1/8D, a little worn */
   /* SPACE  */ { 1,  0,   4,   0,   0,   9,  9 },   /* a space echo: 1/8, dark and old */
-  /* WASH   */ { 0,  0,   4,  13,   0,  12,  3 },   /* 1/4, each repeat smeared into a cloud */
-  /* DUST   */ { 1,  0,   4,   3,   7,  11, 12 },   /* 1/8D at 4.8 kHz, very worn */
+  /* WASH   */ { 0,  0,   4,   0,   0,  12,  3 },   /* 1/4, a long soft wash (no more DIFF: LOOP and RESO make the cloud now) */
+  /* DUST   */ { 1,  0,   4,   0,   7,  11, 12 },   /* 1/8D at 4.8 kHz, very worn */
   /* SLAP   */ { 2,  0,   4,   0,   0,   0,  4 },   /* a short slap from TIME, one repeat */
   /* TRIPS  */ { 0,  0,   4,   0,   0,   7,  0 },   /* 1/8T ping-pong */
-  /* PUMPED */ { 0, 10,   4,   2,   0,  11,  0 },   /* 1/8D pumping on the quarters */
-  /* TIDE   */ { 1, 13,   5,   6,   0,  12,  5 },   /* 1/4, a slow tide on the half notes */
-  /* DRIFT  */ { 1,  0,   4,   6,   5,  14, 10 } }; /* 1/4D, smeared, gritty and drifting */
+  /* PUMPED */ { 0, 10,   4,   0,   0,  11,  0 },   /* 1/8D pumping on the quarters */
+  /* TIDE   */ { 1, 13,   5,   0,   0,  12,  5 },   /* 1/4, a slow tide on the half notes */
+  /* DRIFT  */ { 1,  0,   4,   0,   5,  14, 10 } }; /* 1/4D, smeared, gritty and drifting */
 /* page 1 for each: TIME, X, WIDTH, FDBK, HPF, LPF (knob value x 256). REV and VOL are never touched. STOCK puts
    back the stock kit's delay page (TIME 23 = 1/8D, X on, WID 127, FDBK 32, HPF 32, LPF 96). */
 static const u16 P1[NP][6]={
@@ -457,7 +444,8 @@ static void loadp1(int p){ u8*k=KITP; if(!k) return; u8*fx=k+0x530; u16*r=(u16*)
   FX_APPLY(fx); }
 static int curp(void){ int v[S_N]; for(int i=0;i<S_LIM;i++) v[i]=sget(i);
   for(int p=0;p<NP;p++){ int ok=1;
-    for(int i=0;i<S_LIM;i++){ if(i==S_PRATE&&!v[S_PUMP]&&!PS[p][S_PUMP]) continue;  /* RATE counts only with PUMP on */
+    for(int i=0;i<S_LIM;i++){ if(i==S_DIFF) continue;                        /* DIFF: gone (0.24), old bits ignored */
+      if(i==S_PRATE&&!v[S_PUMP]&&!PS[p][S_PUMP]) continue;  /* RATE counts only with PUMP on */
       if(v[i]!=PS[p][i]){ ok=0; break; } }
     if(ok) return p; }
   return -1; }
@@ -546,6 +534,7 @@ int dp_key(void*brain,void*ev){ (void)brain;
 /* a detent is 4; a fast turn goes further; FUNC+turn puts a setting back to stock */
 /* one slot's knob turned, wherever it sits: the delay's page 2 or track 15's MIDI pages */
 static int slotturn(int a,int k,int d){
+  if(a==A_DIFF) return 1;                                         /* DIFF's knob: empty since 0.24 */
   int kd=AK[a];
   if(kd==K_PAR){ u8*kt=KITP; if(!kt) return 0; u16*fx=(u16*)(kt+0x530+34); int o=AA[a]>>1;
     if(a==A_TIME){ int v=sget(S_GRID);                             /* TIME: the note grid as on the delay page */
@@ -593,7 +582,7 @@ int dp_enc(void*brain,void*ev){ (void)brain; int k=*(int*)((char*)ev+12), d=*(in
   if(mid && lfoon && !ccvon && !ccson){                             /* the LFO page: DEST picks the delay's parameter, no confirm */
     if(k!=4) return 0;
     dacc+=d; int n=dacc/8; if(!n) return 1; dacc-=n*8;              /* two detents a step */
-    u8*kt=KITP; if(!kt) return 1; int v=lfo_dest()+n; if(v<0) v=0; if(v>LFO_ND-1) v=LFO_ND-1;
+    u8*kt=KITP; if(!kt) return 1; int v=lfo_dest()+n; if(v==12) v+= n>0? 1 : -1; if(v<0) v=0; if(v>LFO_ND-1) v=LFO_ND-1;
     *(volatile u16*)(kt+LFO_KIT+6)=v; p1dirty=1;                     /* the low byte: the firmware reads none */
     if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,55,v);                           /* live rec: a DEST lock */
     return 1; }
@@ -643,7 +632,7 @@ void dp_tick(void*ctrl){ int cs=csync(); arec(); int d= cs || p1dirty || pg2!=pr
 #include "ccs.h"
 #include "ccv.h"
 static const char *const CCN[8]={"TIME","RESO","LOFI","AGE","HPF","LPF","LIMIT","LOOP"};     /* FLTR (0.20) */
-static const char *const CSN[8]={"FDBK","PUMP","RATE","DIFF","X","WIDTH","REV","VOL"};       /* AMP (0.20) */
+static const char *const CSN[8]={"FDBK","PUMP","RATE","","X","WIDTH","REV","VOL"};       /* AMP (0.20) */
 /* a slot's value as text for its box, and its bar (0..127) */
 static void sval(int a,u16*fx,char*m,int*pos){ int kd=AK[a];
   if(kd==K_PAR){ int x=fx[AA[a]>>1]>>8; *pos=x;
