@@ -161,15 +161,17 @@ rs_run:
         lea     %sp@(44),%sp
         rts
 
-| AGE over the 32 stereo pairs going into the line (0.24). void ag_run(int *b, int *par): par = { 1664525, 1013904223,
-| hg, k, kn, xp, yp, xn, yn, h, r, drop, dg, dstep, nl, -, (scratch) }. Per sample: the warm curve, then the hiss,
-| then the dropout's sag (when drop is set: (x >> 12) * dg, dg += dstep a pair). The hiss is one value a pair, the
-| same in both channels (half the work, and in the loop X and the repeats spread it anyway): a one-pole low pass at
-| ~2 kHz, twice the level to make up, scaled by hg (it follows the echoes, and track 15's mute). r, dg and the low
-| pass state are written back.
-|   WARM(x) = x >= xp ? yp : x >= 0 ? x - (((x>>16)^2 >> 8) * k) * 2 : x <= -xn ? -yn : x + (((x>>16)^2 >> 8) * kn) * 2
-| Below 16 << 16 (and above -15 << 16) (x>>16)^2 >> 8 is 0: the curve leaves x as it is, so those skip it (exactly).
-| Registers: d0 x, d1 temp, d2 r, d3 h+11, d4 k, d5 hg, d6 the hiss (low passed), d7 kn, a0 b, a1 xn, a2 yp, a3 yn,
+| AGE over the 32 stereo pairs going into the line (0.26). void ag_run(int *b, int *par): par = { 1664525, 1013904223,
+| hg, K, Kn, xp, yp, xn, yn, h, r, drop, dg, dstep, nl, hiss, (end), (macsr) }. Per sample: the warm curve, then the
+| hiss, then the dropout's sag (when drop is set: (x >> 12) * dg, dg += dstep a pair). The hiss is one value a pair,
+| the same in both channels: a one-pole low pass at ~2 kHz, twice the level to make up, scaled by hg (it follows the
+| echoes, and track 15's mute); off (hiss 0) when it would be under -90 dBFS. One random number feeds two pairs (its
+| top bits, then the bits under those). r, dg and the low pass state are written back.
+|   WARM(x) = x >= xp ? yp : x >= 0 ? x - k x^2 / 2^39 : x <= -xn ? -yn : x + kn x^2 / 2^39
+| on the EMAC (fractional, saturating): x^2 >> 31, then times K = k << 22 (Kn = kn << 22), taken twice. 0.25 and before
+| did it as (((x>>16)^2 >> 8) * k) * 2 on the integer unit: the same curve, the rounding a few LSBs apart.
+| Below 16 << 16 (and above -15 << 16) the curve changes x by less than one LSB of 0.25's: those skip it.
+| Registers: d0 x, d1 temp, d2 r, d3 h+11, d4 K, d5 hg, d6 the hiss (low passed), d7 Kn, a0 b, a1 xn, a2 yp, a3 yn,
 | a4 par, a5 dg, a6 xp
         .macro  WARM
         tst.l   %d0
@@ -180,13 +182,12 @@ rs_run:
         blt.s   1f
         move.l  %a2,%d0
         bra.s   3f
-1:      move.l  %d0,%d1
-        swap    %d1
-        muls.w  %d1,%d1
-        asr.l   #8,%d1
-        muls.l  %d4,%d1
-        add.l   %d1,%d1
-        sub.l   %d1,%d0
+1:      move.l  %d0,%acc0
+        mac.l   %d0,%d0,%acc1
+        movclr.l %acc1,%d1
+        msac.l  %d1,%d4,%acc0
+        msac.l  %d1,%d4,%acc0
+        movclr.l %acc0,%d0
         bra.s   3f
 2:      cmpi.l  #-0xf0000,%d0
         bge.s   3f
@@ -196,17 +197,18 @@ rs_run:
         move.l  %a3,%d0
         neg.l   %d0
         bra.s   3f
-4:      move.l  %d0,%d1
-        swap    %d1
-        muls.w  %d1,%d1
-        asr.l   #8,%d1
-        muls.l  %d7,%d1
-        add.l   %d1,%d1
-        add.l   %d1,%d0
+4:      move.l  %d0,%acc0
+        mac.l   %d0,%d0,%acc1
+        movclr.l %acc1,%d1
+        mac.l   %d1,%d7,%acc0
+        mac.l   %d1,%d7,%acc0
+        movclr.l %acc0,%d0
 3:
         .endm
-        .macro  AGCH drop
+        .macro  AGCH hiss,drop
+        .if \hiss
         add.l   %d6,%d0
+        .endif
         .if \drop
         asr.l   #8,%d0
         asr.l   #4,%d0
@@ -215,24 +217,39 @@ rs_run:
         .endif
         move.l  %d0,%a0@+
         .endm
-        .macro  AGPAIR drop
-        muls.l  %a4@,%d2
-        add.l   %a4@(4),%d2
+        .macro  HISS lo
         move.l  %d2,%d1
+        .if \lo
+        lsl.l   #8,%d1
+        lsl.l   #2,%d1
+        .endif
         asr.l   %d3,%d1
         muls.l  %d5,%d1
         sub.l   %d6,%d1
         asr.l   #2,%d1
         add.l   %d1,%d6
+        .endm
+        .macro  AGPAIR hiss,drop,lo
+        .if \hiss
+        HISS    \lo
+        .endif
         move.l  %a0@,%d0
         WARM
-        AGCH    \drop
+        AGCH    \hiss,\drop
         move.l  %a0@,%d0
         WARM
-        AGCH    \drop
+        AGCH    \hiss,\drop
         .if \drop
         adda.l  %a4@(52),%a5
         .endif
+        .endm
+        .macro  AGLOOP hiss,drop
+1001:   muls.l  %a4@,%d2
+        add.l   %a4@(4),%d2
+        AGPAIR  \hiss,\drop,0
+        AGPAIR  \hiss,\drop,1
+        cmpa.l  %a4@(64),%a0
+        blt     1001b
         .endm
         .text
         .globl  ag_run
@@ -241,6 +258,9 @@ ag_run:
         movem.l %d2-%d7/%a2-%a6,%sp@
         movea.l %sp@(48),%a0
         movea.l %sp@(52),%a4
+        move.l  %macsr,%d0
+        move.l  %d0,%a4@(68)
+        move.l  #0xa0,%macsr
         lea     %a0@(256),%a1
         move.l  %a1,%a4@(64)
         move.l  %a4@(12),%d4
@@ -256,26 +276,35 @@ ag_run:
         move.l  %a4@(40),%d2
         movea.l %a4@(48),%a5
         move.l  %a4@(56),%d6
+        tst.l   %a4@(60)
+        beq     40f
         tst.l   %a4@(44)
         bne     20f
-10:     AGPAIR  0
-        cmpa.l  %a4@(64),%a0
-        blt     10b
+        AGLOOP  1,0
         bra     30f
-20:     AGPAIR  1
-        cmpa.l  %a4@(64),%a0
-        blt     20b
+20:     AGLOOP  1,1
+        bra     30f
+40:     tst.l   %a4@(44)
+        bne     50f
+        AGLOOP  0,0
+        bra     30f
+50:     AGLOOP  0,1
 30:     move.l  %d2,%a4@(40)
         move.l  %a5,%a4@(48)
         move.l  %d6,%a4@(56)
+        move.l  %a4@(68),%d0
+        move.l  %d0,%macsr
         movem.l %sp@,%d2-%d7/%a2-%a6
         lea     %sp@(44),%sp
         rts
 
-| LOOP's way back (0.24), the same arithmetic as the C it replaces, sample for sample: void lp_run(int *lw, int *in,
-| int *out, int *st, int a, int g0, int gstep). st = { hpL, hpR, lpL, lpR }. Per pair g0 += gstep, then per channel:
-|   x = lw >> 10; hp += (x - hp) >> 6; x -= hp; lp += ((x - lp) * a) >> 8; r = lp * (g0 >> 5); out = in + r, saturated.
-| a = 256 (the low pass open, most of the time): lp = x exactly, so that path skips the multiply.
+| LOOP's way back (0.26): void lp_run(int *lw, int *in, int *out, int *st, int a, int g0, int gstep). lw is the
+| delay's wet from the last block (still in the firmware's buffer when this runs: no copy). st = { hpL, hpR, lpL, lpR }.
+| Per pair g0 += gstep (skipped when gstep is 0), then per channel:
+|   x = lw >> 10; hp += (x - hp) >> 6; x -= hp; lp += ((x - lp) * a) >> 8; out = in + lp * (g0 >> 5), saturated
+| a = 256 (the low pass open, most of the time): lp = x exactly. The gain and the sum run on the EMAC (integer,
+| saturating): the same numbers as 0.25 except a clipped negative sample, 0x80000000 there instead of 0x80000001.
+| Registers: d0 d1 temp, d2 d3 hp, d4 d5 lp, d6 a, d7 g0, a0 lw, a1 in, a2 out, a3 g0>>5, a4 end, a5 gstep
         .macro  LPCH hp,lp,filt
         move.l  %a0@+,%d0
         asr.l   #8,%d0
@@ -293,56 +322,68 @@ ag_run:
         .else
         move.l  %d0,\lp
         .endif
-        move.l  \lp,%d0
-        muls.l  %sp@,%d0
         move.l  %a1@+,%d1
-        add.l   %d0,%d1
-        bvc.s   1f
-        tst.l   %d0
-        bmi.s   2f
-        move.l  #0x7fffffff,%d1
-        bra.s   1f
-2:      move.l  #0x80000001,%d1
-1:      move.l  %d1,%a2@+
+        move.l  %d1,%acc0
+        mac.l   \lp,%a3,%acc0
+        movclr.l %acc0,%d1
+        move.l  %d1,%a2@+
         .endm
-        .macro  LPPAIR filt
+        .macro  LPLOOP filt,ramp
+1001:
+        .if \ramp
         add.l   %a5,%d7
         move.l  %d7,%d0
         asr.l   #5,%d0
-        move.l  %d0,%sp@
+        movea.l %d0,%a3
+        .endif
         LPCH    %d2,%d4,\filt
         LPCH    %d3,%d5,\filt
+        cmpa.l  %a4,%a0
+        blt     1001b
         .endm
         .text
         .globl  lp_run
 lp_run:
-        lea     %sp@(-44),%sp
+        lea     %sp@(-48),%sp
         movem.l %d2-%d7/%a2-%a5,%sp@(4)
-        movea.l %sp@(48),%a0
-        movea.l %sp@(52),%a1
-        movea.l %sp@(56),%a2
-        movea.l %sp@(60),%a3
-        move.l  %sp@(64),%d6
-        move.l  %sp@(68),%d7
-        movea.l %sp@(72),%a5
+        move.l  %macsr,%d0
+        move.l  %d0,%sp@(44)
+        move.l  #0x80,%macsr
+        movea.l %sp@(52),%a0
+        movea.l %sp@(56),%a1
+        movea.l %sp@(60),%a2
+        movea.l %sp@(64),%a3
+        move.l  %sp@(68),%d6
+        move.l  %sp@(72),%d7
+        movea.l %sp@(76),%a5
         move.l  %a3@,%d2
         move.l  %a3@(4),%d3
         move.l  %a3@(8),%d4
         move.l  %a3@(12),%d5
         lea     %a0@(256),%a4
+        move.l  %d7,%d0
+        asr.l   #5,%d0
+        movea.l %d0,%a3
         cmpi.l  #256,%d6
         beq     20f
-10:     LPPAIR  1
-        cmpa.l  %a4,%a0
-        blt     10b
+        move.l  %a5,%d0
+        beq     15f
+        LPLOOP  1,1
         bra     30f
-20:     LPPAIR  0
-        cmpa.l  %a4,%a0
-        blt     20b
-30:     move.l  %d2,%a3@
+15:     LPLOOP  1,0
+        bra     30f
+20:     move.l  %a5,%d0
+        beq     25f
+        LPLOOP  0,1
+        bra     30f
+25:     LPLOOP  0,0
+30:     movea.l %sp@(64),%a3
+        move.l  %d2,%a3@
         move.l  %d3,%a3@(4)
         move.l  %d4,%a3@(8)
         move.l  %d5,%a3@(12)
+        move.l  %sp@(44),%d0
+        move.l  %d0,%macsr
         movem.l %sp@(4),%d2-%d7/%a2-%a5
-        lea     %sp@(44),%sp
+        lea     %sp@(48),%sp
         rts

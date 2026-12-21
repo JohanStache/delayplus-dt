@@ -1,4 +1,4 @@
-# DELAY+ 0.25 for Digitakt MK1 (OS 1.54)
+# DELAY+ 0.26 for Digitakt MK1 (OS 1.54)
 
 By JohanStache + Claude. GPL-2.0-or-later.
 
@@ -27,13 +27,14 @@ Send one of these the usual way:
 
 | File | What's in it | The unit shows |
 |---|---|---|
-| `build/Digitakt_OS1.54_delayplus0.25_muteplus0.4.1_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.25, MUTE+ 0.4.1, digihealth 1.2 | **DPLR** |
-| `build/Digitakt_OS1.54_verbplus0.27_delayplus0.25_muteplus0.4.1_digihealth1.2.syx` | the same plus VERB+ 0.27 | **VDPW** |
+| `build/Digitakt_OS1.54_delayplus0.26_muteplus0.4.1_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.26, MUTE+ 0.4.1, digihealth 1.2 | **DPLS** |
+| `build/Digitakt_OS1.54_verbplus0.27_delayplus0.26_muteplus0.4.1_digihealth1.2.syx` | the same plus VERB+ 0.27 | **VDPX** |
 
-The mod itself is `elemods/delayplus-dt-0.25.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
+The mod itself is `elemods/delayplus-dt-0.26.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
 
 ### Changes
 
+- **0.26:** LOOP and AGE lighter again. LOOP: no copy of the wet each block (it reads the firmware's buffer, which still holds it), and the gain and the sum run on the EMAC, with no gain ramp when the level isn't moving: ~2,590 → ~2,000 cycles a block, the same output as 0.25 sample for sample. AGE: the warm curve runs on the EMAC (the same curve; it differs from 0.25's by rounding, at most −90 dB of full scale), one random number feeds two frames of hiss, and the hiss is left out when it would be under about −90 dBFS: ~3,040 → ~2,550. Everything on (RESO PUMP LOFI AGE LIM LOOP): ~8,640 → ~7,490 (0.23 with DIFF: ~11,960).
 - **0.25:** FREEZE gets a knob where DIFF was: D on page 2 (FRZ) and D on track 15's AMP page (FREEZE). Turn up for on, down for off; it is the same switch as YES, so the box, the FREEZE tag and YES always agree. On the AMP page it locks per step and records in live rec (a lock ON or OFF), so a pattern can freeze and unfreeze the delay by itself. LFO DEST has FREEZE in DIFF's old place: the LFO swings it around the knob or the lock, on above the middle. Locks recorded on AMP D with 0.23's DIFF now play as FREEZE (on from 64 up).
 - **0.24:** lighter on the CPU, for the freeze some units showed with a lot running. With RESO, PUMP, LOFI, AGE, LIM and LOOP all on, the mod's own code went from ~12,000 to ~8,700 cycles a block (emulator, a loud tone, FDBK 127; 0.23 with DIFF on as well). DIFF is gone: page 2's D and track 15's AMP D are empty, LFO DEST skips it, and the presets that used it now leave it out; old kits load as before, their DIFF ignored. LOOP's way back runs in assembly (~3,760 → ~2,590), with the same output as 0.23 sample for sample. RESO's level hold and its peak ride inside the filter's own loop (~2,850 → ~2,200); the hold now reacts one block later (0.7 ms). AGE's hiss lives in the echoes: its level follows the delay's output (full with repeats at −12 dBFS or louder, down to 1/8 in the gaps), darkened by a ~2 kHz low pass, one hiss for both channels; the dropouts and the curve share one pass, and samples under −66 dBFS skip the curve (it leaves them as they are anyway). AGE costs about the same as before (~3,040, was ~2,780) for the extra.
 - **0.23:** LFO: The LFO page of track 15 (its LFO page) moves the delay's own parameters. SPD, MULT, FADE, WAVE, PHAS, MODE and DEPTH work as on the stock LFO: a cycle takes 2048 / (SPD x MULT) steps at the tempo (the dotted MULTs at 120 BPM); WAVE TRI SINE SQR SAW EXP RMP RND; MODE FREE, TRIG (restarts at PHAS on each of the track's trigs), HOLD, ONE (one cycle) and HALF; FADE negative fades in, positive fades out after a trig. DEST lists the delay's parameters (TIME RESO LOFI AGE HPF LPF LIMIT LOOP FDBK PUMP RATE FREEZE WIDTH REV VOL; FREEZE was DIFF until 0.23) and takes them without a confirm. DEPTH 63 swings the parameter half its range each way around its knob or its lock. Every LFO knob locks and live-records as usual. DEST is kept in the low byte of the firmware's own DEST value, which the firmware reads as none, so the stock MIDI LFO stays idle.
@@ -258,10 +259,10 @@ Use digihealth's CPU page on hardware for the real numbers.
 |---|---|---|
 | nothing on | 55 | 29 |
 | RESO | 2,852 | 2,204 |
-| LOOP | 3,759 | 2,585 (identical output) |
-| AGE | 2,781 | 3,042 (hiss in the echoes, low passed) |
+| LOOP | 3,759 | 2,585 (0.26: 2,002; identical output) |
+| AGE | 2,781 | 3,042 (0.26: 2,554; hiss in the echoes, low passed) |
 | DIFF | 1,746 | gone |
-| RESO PUMP LOFI AGE LIM LOOP | 10,319 | 8,692 |
+| RESO PUMP LOFI AGE LIM LOOP | 10,319 | 8,692 (0.26: 7,487) |
 | the same plus DIFF (0.23) | 11,963 | — |
 
 ## Limits

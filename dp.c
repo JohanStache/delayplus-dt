@@ -164,12 +164,13 @@ void dp_fnotes(int track,int step,signed char*notes){ if(track!=FXT) return; lfo
    holds instead of clipping; pulled back, it dies away. 96 is unity (FDBK at 0), 127 is +3 dB a trip. */
 #define LOOPUREF 16384
 static const u16 LOOPG[128]={0,518,537,557,578,599,621,644,668,693,719,745,773,801,831,862,894,927,961,997,1034,1072,1112,1153,1196,1240,1286,1333,1383,1434,1487,1542,1599,1658,1720,1783,1849,1918,1989,2063,2139,2218,2300,2385,2474,2565,2660,2759,2861,2967,3077,3191,3309,3431,3558,3690,3827,3969,4115,4268,4426,4590,4760,4936,5119,5308,5505,5709,5920,6139,6366,6602,6847,7100,7363,7636,7918,8211,8515,8831,9158,9497,9848,10213,10591,10983,11390,11812,12249,12703,13173,13661,14166,14691,15235,15799,16384,16568,16753,16941,17131,17323,17517,17713,17911,18112,18315,18520,18728,18938,19150,19364,19581,19801,20022,20247,20474,20703,20935,21169,21407,21646,21889,22134,22382,22633,22887,23143};   /* LOOP's gain, Q15: 1 = -30 dB .. 96 = unity .. 127 = +3 dB */
-static int lw[64], lst[4], lenv, lg;                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
+static int lst[4], lenv, lg;                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
 void lp_run(int*lw,int*in,int*out,int*st,int a,int g0,int gstep);   /* dp.s (0.24) */
 static int lbuf[64];
 static int *loopmix(int *in){
   int L=loopv; if(mtyp&&mmuted()) L=0;                            /* SHORT LAST KILL: LOOP goes too */
-  if(frz||(!L&&!lg)){ if(lenv|lg|lst[0]|lst[2]){ lenv=lg=0; lst[0]=lst[1]=lst[2]=lst[3]=0; for(int i=0;i<64;i++) lw[i]=0; } return in; }
+  if(frz||(!L&&!lg)){ if(lenv|lg|lst[0]|lst[2]){ lenv=lg=0; lst[0]=lst[1]=lst[2]=lst[3]=0; } return in; }
+  int *lw=DL_WET;                                                 /* last block's wet, still in the buffer (0.26: no copy) */
   int C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
   int pk=0; for(int i=0;i<64;i+=4){ int x=lw[i]; if(x<0) x=-x; if(x>pk) pk=x; x=lw[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
   if(pk>lenv) lenv=pk; else lenv-=lenv>>7;                       /* instant up, ~90 ms down */
@@ -307,7 +308,9 @@ static void age(int *b,int a){
   int drop=0, g1=dog, s32=0;
   if(dog!=4096||dotgt!=4096){ int st=(dotgt-dog)>>1; if(st>2048) st=2048; if(st<-2048) st=-2048;
     g1=dog+st; s32=(g1-dog)>>5; drop=1; }
-  int par[17]={1664525,1013904223,hg,k,kn,xp,yp,xn,yn,h,(int)hs, drop,dog,s32,hnl,0,0};
+  int hiss= (hg<<(20-h)) >= 65536;                                /* the hiss under ~-90 dBFS: left out (0.26) */
+  int K= k>=512? 0x7fffffff : k<<22, Kn= kn<<22;                  /* the curve's k for the EMAC (0.26) */
+  int par[18]={1664525,1013904223,hg,K,Kn,xp,yp,xn,yn,h,(int)hs, drop,dog,s32,hnl,hiss,0,0};
   ag_run(b,par); hs=(unsigned)par[10]; hnl=par[14];   /* curve, hiss, sag: assembly */
   dog=g1; }
 /* RESO (0.11): a resonant band in the loop, on the block going into the line, so each repeat goes through it once
@@ -341,7 +344,6 @@ static void reso(int *b){
   else rst[0]=rst[1]=rst[2]=rst[3]=0; }
 void dp_post(void){
   int *b=DL_LINEIN;
-  if(loopv||lg) for(int i=0;i<64;i++) lw[i]=DL_WET[i];             /* LOOP: this block's wet, for the next input */
   if(S[S_AGE]&&!frz) age(b,S[S_AGE]);
   if(!frz) reso(b);
   if(S[S_LOFI]){ unsigned inc=LOFIINC[S[S_LOFI]];
