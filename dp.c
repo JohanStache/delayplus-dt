@@ -125,7 +125,7 @@ static const u8 AA[A_N]={0,0,S_LOFI,S_AGE,8,10,S_LIM,0, 6,S_PUMP,S_PRATE,0,2,4,1
 static const u8 P2A[8]={A_RESO,A_PUMP,A_RATE,A_FRZ,A_LOFI,A_AGE,A_LIM,A_LOOP};   /* the delay's page 2, knob by knob */
 static volatile int aut[A_N]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};   /* the slot's lock playing now (8.8, 0..127), or -1 */
 static int apid(int k){ return k<8? 148+k : 156+(k-8); }   /* CC VAL 1-8, CC SELECT 1-8 */
-static volatile int aidle;                                 /* blocks since track 15's last step */
+static volatile int aidle, anyaut;   /* anyaut (0.27): some slot has a lock playing */                                 /* blocks since track 15's last step */
 static int aenc(int v,int max){ return ((v*127+max/2)/max)<<8; }
 static int adec(int v8,int max){ int v=((v8>>8)*max+63)/127; return v>max? max : v; }
 static int lk(u8*p,int st,int k){ u8*a=p+0x38F0+FXT*6965+(st*54+25+k)*2; return (a[0]<<8)|a[1]; }
@@ -140,8 +140,8 @@ void dp_gen(int track,int step,int first,unsigned*trig){ (void)trig;
   if(track==0&&first) pstep=step;
   if(track==FXT&&first){ u8*p=PATP; if(!p) return; aidle=0; step&=63;
     int trg=p[FXT*911+step*2+1]&1;
-    for(int k=0;k<A_N;k++){ int v=lk(p,step,k); if(v!=0xffff) aut[k]=v>0x7f00? 0x7f00 : v; else if(trg) aut[k]=-1; }
-    lfo_lockrow(p,step,trg); } }
+    int any=0; for(int k=0;k<A_N;k++){ int v=lk(p,step,k); if(v!=0xffff) aut[k]=v>0x7f00? 0x7f00 : v; else if(trg) aut[k]=-1; if(aut[k]>=0) any=1; }
+    anyaut=any; lfo_lockrow(p,step,trg); } }
 /* FREEZE's level hold. The stock's soft clipper takes a little off loud repeats (-0.2 dB at -22 dBFS), so a
    frozen loop at unity would still fade. The wet's mean level over the first trip round the loop after FREEZE is
    the reference; from then on lev follows it over about one trip, and FDBK is trimmed by up to +-0.34 dB a
@@ -149,7 +149,6 @@ void dp_gen(int track,int step,int first,unsigned*trig){ (void)trig;
 static int lev, ref, fst, fcnt, fn, fadj, fint, curlen=22000; static unsigned facc;
 static int wenv, wcur, wprev, wcnt;                                /* LIM: the wet's peak over the last trip round the loop */
 static int ienv, bpk, lcap=0x7f00, limi; /* LIM: the input's peak, the wet's level now; the FDBK cap */ /* limi: the ceiling in use, LIM's or the automatic one */
-static int isqrt(unsigned v){ unsigned r=0, b=1u<<30; while(b>v) b>>=2; while(b){ if(v>=r+b){ v-=r+b; r=(r>>1)+b; } else r>>=1; b>>=2; } return r; }
 static int zero[64];
 #include "fxm.h"
 #include "mtype.h"
@@ -164,7 +163,8 @@ void dp_fnotes(int track,int step,signed char*notes){ if(track!=FXT) return; lfo
    holds instead of clipping; pulled back, it dies away. 96 is unity (FDBK at 0), 127 is +3 dB a trip. */
 #define LOOPUREF 16384
 static const u16 LOOPG[128]={0,518,537,557,578,599,621,644,668,693,719,745,773,801,831,862,894,927,961,997,1034,1072,1112,1153,1196,1240,1286,1333,1383,1434,1487,1542,1599,1658,1720,1783,1849,1918,1989,2063,2139,2218,2300,2385,2474,2565,2660,2759,2861,2967,3077,3191,3309,3431,3558,3690,3827,3969,4115,4268,4426,4590,4760,4936,5119,5308,5505,5709,5920,6139,6366,6602,6847,7100,7363,7636,7918,8211,8515,8831,9158,9497,9848,10213,10591,10983,11390,11812,12249,12703,13173,13661,14166,14691,15235,15799,16384,16568,16753,16941,17131,17323,17517,17713,17911,18112,18315,18520,18728,18938,19150,19364,19581,19801,20022,20247,20474,20703,20935,21169,21407,21646,21889,22134,22382,22633,22887,23143};   /* LOOP's gain, Q15: 1 = -30 dB .. 96 = unity .. 127 = +3 dB */
-static int lst[4], lenv, lg;                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
+static int lst[4], lenv, lg;
+static int wpk, wpkv;                                           /* the wet's peak, every other frame (0.27): from dp_post, for all four */                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
 void lp_run(int*lw,int*in,int*out,int*st,int a,int g0,int gstep);   /* dp.s (0.24) */
 static int lbuf[64];
 static int *loopmix(int *in){
@@ -172,7 +172,8 @@ static int *loopmix(int *in){
   if(frz||(!L&&!lg)){ if(lenv|lg|lst[0]|lst[2]){ lenv=lg=0; lst[0]=lst[1]=lst[2]=lst[3]=0; } return in; }
   int *lw=DL_WET;                                                 /* last block's wet, still in the buffer (0.26: no copy) */
   int C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
-  int pk=0; for(int i=0;i<64;i+=4){ int x=lw[i]; if(x<0) x=-x; if(x>pk) pk=x; x=lw[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
+  int pk=wpk;                                                     /* last block's, taken in dp_post (0.27) */
+  if(!wpkv){ pk=0; for(int i=0;i<64;i+=4){ int x=lw[i]; if(x<0) x=-x; if(x>pk) pk=x; x=lw[i+1]; if(x<0) x=-x; if(x>pk) pk=x; } }
   if(pk>lenv) lenv=pk; else lenv-=lenv>>7;                       /* instant up, ~90 ms down */
   int g= L? LOOPG[L] : 0;                                        /* Q15; off: down to 0 over a block */
   if(lenv>C){ int gr=C/((lenv>>15)+1); if(gr<32768) g=(int)(((unsigned)g*(unsigned)gr)>>15); }   /* hold at the ceiling */
@@ -185,8 +186,8 @@ int dp_pre(u8 **slot){
   static int cnt; u8 *par=*slot;
   if(!(cnt++&7)) reload();
   /* the FX track's locks: page-2 settings over the pattern's, page-1 knobs over the firmware's working copy */
-  if(++aidle>3000){ aidle=3000; for(int k=0;k<A_N;k++) aut[k]=-1; }   /* stopped (~2 s without a step): the knobs */
-  { int any=0;
+  if(aidle<=3000 && ++aidle>3000){ for(int k=0;k<A_N;k++) aut[k]=-1; anyaut=0; }   /* stopped (~2 s without a step): the knobs, once */
+  if(anyaut){ int any=0;
     for(int k=0;k<A_N;k++){ int v=aut[k]; if(v<0) continue; any=1;
       switch(AK[k]){
       case K_PAR: par[AA[k]]=v>>8; par[AA[k]+1]=v&255; break;
@@ -240,7 +241,7 @@ int dp_pre(u8 **slot){
        it eases in, never overshoots, and from 12 dB under the ceiling down the knob is never held back */
     int cap=0x7f00;
     if(bpk>0){ unsigned R=(unsigned)cl/(unsigned)((bpk>>8)+1); if(R>1024) R=1024;      /* ceiling/level, Q8, at most 4 */
-      cap=isqrt(R<<8)<<6; if(cap>0x7f00) cap=0x7f00; }
+      cap=LIMSQ[R]; }                                            /* isqrt(R<<8)<<6, capped at 0x7f00: a table (0.27) */
     /* 3. a slow recovery: down at once, back up over about three trips */
     if(cap<lcap) lcap=cap;
     else { int n=curlen>>5; if(n<16) n=16; int st=(cap-lcap)/(3*n); if(st<1) st=1; lcap+=st; if(lcap>cap) lcap=cap; }
@@ -296,8 +297,7 @@ static int dog=4096, dotgt=4096, dolen, henv, hnl; static unsigned hs=99991;
 void ag_run(int *b,int *par);
 static void age(int *b,int a){
   int k=AGEK[a], kn=(k*154)>>8, xp=AGEXP[a], yp=AGEYP[a], xn=AGEXN[a], yn=AGEYN[a], h=AGEHS[a];
-  { int *o=DL_WET, pk=0;                                           /* the echoes' level: every 4th pair is plenty */
-    for(int i=0;i<64;i+=8){ int x=o[i]; if(x<0) x=-x; if(x>pk) pk=x; x=o[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
+  { int pk=wpk;                                                   /* the echoes' level */
     if(pk>henv) henv=pk; else henv-=henv>>7; }
   int e=henv>>15; if(e>4096) e=4096;
   int hg=(fxm_g*(512+((e*7)>>3)))>>12;                            /* 1/8 .. 1, and track 15's mute (fxm_g) */
@@ -327,8 +327,7 @@ static int rst[4], rf, rk, renv, benv, rgr=32768;                        /* lp,b
 void rs_run(int *x,int *st,int n,int f,int q,int k,int kstep,int g,int gstep,int *pk);    /* dp.s: the filter on the EMAC */
 static void reso(int *b){
   int ft= colv? RESOF[colv] : rf, kt= colv? RK : 0, gt=32768, C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
-  if(colv){ int *o=DL_WET, pk=0;                                   /* ringing: the boost backs off at the ceiling */
-    for(int i=0;i<64;i+=8){ int x=o[i]; if(x<0) x=-x; if(x>pk) pk=x; x=o[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
+  if(colv){ int pk=wpk;                                           /* ringing: the boost backs off at the ceiling */
     if(pk>renv) renv=pk; else renv-=renv>>7;
     if(renv>C){ kt-=(RK*4*((renv>>16)-(C>>16)))/((C>>16)+1); if(kt<0) kt=0; } }
   else renv=benv=0;
@@ -342,14 +341,28 @@ static void reso(int *b){
     rs_run(b,rst,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk); rs_run(b+1,rst+2,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk);
     if(colv){ if(pk>benv) benv=pk; else benv-=benv>>7; } }       /* peaks ~90 ms back, for the next block's gain (0.7 ms on) */
   else rst[0]=rst[1]=rst[2]=rst[3]=0; }
+/* The CPU guard (0.27). The screen and the keys run in the UI task, which gets the CPU only when the audio render
+   leaves it some. If the render ever takes it all (the unit "frozen", the delay still playing), the UI's 30 Hz tick
+   stops coming. Counted in audio blocks (1,500 a second): with no tick for 250 ms, AGE and RESO step aside (the two
+   heaviest extras, ~4,700 cycles a block together) so the UI gets its turn back; they return after a second of
+   ticks as usual. LOOP, LIM, PUMP and the rest keep going. Nothing changes while the UI ticks as it should. */
+static volatile int starve, guard, gcool;
+static void gstep(void){
+  int n=++starve;
+  if(n>375){ guard=1; gcool=1500; }                               /* 250 ms without a UI tick */
+  else if(guard && n<100 && --gcool<=0) guard=0; }                /* back after ~1 s of ticks */
 void dp_post(void){
   int *b=DL_LINEIN;
-  if(S[S_AGE]&&!frz) age(b,S[S_AGE]);
-  if(!frz) reso(b);
+  gstep();
+  wpkv= !frz && (colv||S[S_AGE]||limi||loopv||lg);                /* one peak of the wet for RESO, AGE, LIM and LOOP (0.27) */
+  if(wpkv){ int *o=DL_WET, pk=0;
+    for(int i=0;i<64;i+=4){ int x=o[i]; if(x<0) x=-x; if(x>pk) pk=x; x=o[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }
+    wpk=pk; }
+  if(S[S_AGE]&&!frz&&!guard) age(b,S[S_AGE]);
+  if(!frz){ if(!guard) reso(b); else { rk=0; rgr=32768; rst[0]=rst[1]=rst[2]=rst[3]=0; rf=0; renv=benv=0; } }
   if(S[S_LOFI]){ unsigned inc=LOFIINC[S[S_LOFI]];
     for(int i=0;i<64;i+=2){ lacc+=inc; if(lacc>=65536){ lacc-=65536; hl_=b[i]; hr_=b[i+1]; } b[i]=hl_; b[i+1]=hr_; } }
-  if(limi&&!frz){ int *o=DL_WET, pk=0;
-    for(int i=0;i<64;i+=8){ int x=o[i]; if(x<0) x=-x; if(x>pk) pk=x; x=o[i+1]; if(x<0) x=-x; if(x>pk) pk=x; }   /* every 4th frame */
+  if(limi&&!frz){ int pk=wpk;
     int n=curlen>>5; if(n<16) n=16;                              /* blocks in one trip round the loop */
     if(pk>wcur) wcur=pk; if(++wcnt>=n){ wprev=wcur; wcur=0; wcnt=0; }
     if(pk>bpk) bpk=pk; else bpk-=bpk>>4;                           /* the level now: ~10 ms release */
@@ -634,7 +647,7 @@ static int csync(void){ u8*k=KITP; if(!k) return 0; u16*fx=(u16*)(k+0x530+34), *
     else if(e!=cle[i] || c!=clc[i]){ cc[i]=e; clc[i]=e; cle[i]=e; dirty=1; } }   /* the delay moved: the dial follows */
   if(apply) FX_APPLY(k+0x530);
   return dirty; }
-void dp_tick(void*ctrl){ int cs=csync(); arec(); int d= cs || p1dirty || pg2!=prev;
+void dp_tick(void*ctrl){ starve=0; int cs=csync(); arec(); int d= cs || p1dirty || pg2!=prev;
   if(pg2){ unsigned s=dsig(); if(s!=lsig){ lsig=s; d=1; } } else lsig=0xffffffffu;
   if(d) ((u8*)ctrl)[0x20]=1; prev=pg2; p1dirty=0; }
 #include "ccl.h"

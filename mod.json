@@ -1,11 +1,11 @@
 {
  "id": "delayplus-dt",
- "version": "0.26",
- "title": "DELAY+ (the stock delay opened up: note grid with triplets, tape-motor TIME, RESO, PUMP, DIFF, LOFI, AGE, LIM ceiling, LOOP, presets, FREEZE, FX track 15)",
+ "version": "0.27",
+ "title": "DELAY+ (the stock delay opened up: note grid with triplets, tape-motor TIME, RESO, PUMP, LOFI, AGE, LIM ceiling, LOOP, presets, FREEZE, FX track 15)",
  "category": "Effects",
  "author": "JohanStache + Claude",
  "license": "GPL-2.0-or-later",
- "description": "The Digitakt's own delay, the same code and line, with a second page: RESO (a resonant band in the loop, 200 Hz-4 kHz), PUMP (the delay's level dips on each beat, locked to the sequencer), an all-pass pair in the loop (DIFF), LOFI in the loop, AGE (hiss, drift, a warm curve, loss and dropouts), LIM (a ceiling for the feedback, darker as it builds), LOOP (the delay's output sent back into its input, building and holding past unity), presets on FUNC+H that also set page 1, and FREEZE on YES. TIME always moves as a tape motor. A note grid with triplets for TIME (FUNC+turn TIME). Track 15 automates the delay (live rec on the delay pages) and its mute cuts the input; with MUTE+, SHORT, LAST and KILL. Kept in the pattern; at the defaults it is the stock delay. Works alongside VERB+. Needs seq-events.",
+ "description": "The Digitakt's own delay, the same code and line, with a second page: RESO (a resonant band in the loop, 200 Hz-4 kHz), PUMP (the delay's level dips on each beat, locked to the sequencer), LOFI in the loop, AGE (hiss, drift, a warm curve, loss and dropouts), LIM (a ceiling for the feedback, darker as it builds), LOOP (the delay's output sent back into its input, building and holding past unity), presets on FUNC+H that also set page 1, and FREEZE on YES or knob D. TIME always moves as a tape motor. A note grid with triplets for TIME (FUNC+turn TIME). Track 15 automates the delay (live rec on the delay pages) and its mute cuts the input; with MUTE+, SHORT, LAST and KILL. Kept in the pattern; at the defaults it is the stock delay. Works alongside VERB+. Needs seq-events.",
  "device": "digitakt-mk1",
  "os": "1.54",
  "sources": [
