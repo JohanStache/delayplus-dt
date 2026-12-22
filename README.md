@@ -1,4 +1,4 @@
-# DELAY+ 0.29 for Digitakt MK1 (OS 1.54)
+# DELAY+ 0.30 for Digitakt MK1 (OS 1.54)
 
 By JohanStache + Claude. GPL-2.0-or-later.
 
@@ -27,15 +27,16 @@ Send one of these the usual way:
 
 | File | What's in it | The unit shows |
 |---|---|---|
-| `build/Digitakt_OS1.54_delayplus0.29_muteplus0.5_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.29, MUTE+ 0.5, digihealth 1.2 | **DPLW** |
-| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.29_muteplus0.5_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ2** |
+| `build/Digitakt_OS1.54_delayplus0.30_muteplus0.5_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.30, MUTE+ 0.5, digihealth 1.2 | **DPLX** |
+| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.30_muteplus0.5_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ3** |
 
-The mod itself is `elemods/delayplus-dt-0.29.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
+The mod itself is `elemods/delayplus-dt-0.30.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
 
 ### Changes
 
+- **0.30:** RESO no longer runs away. Its +9 dB a repeat was more than FDBK took off from about FDBK 23 up, so the echoes at its pitch grew to the ceiling (about −14 dBFS) and stayed there. The boost now follows FDBK and LOOP together: full below about FDBK 19, then turned down so the band loses at least 1.4 dB a repeat, or as much as the delay itself where FDBK is above 54. At FDBK 64 and up (or LOOP past its tick) it can still build, as the delay does without RESO. The rest of the echoes come back a little quieter with RESO on (up to 4.5 dB a repeat).
 - **0.29:** fix: a new project starts at the stock delay again. Before, the new project's empty dials on track 15 were taken for knob turns and written into the settings, which left LPF at 0 (silence) and scrambled page 2. The same could happen when loading a project made without the mod. A project already saved that way stays as it was saved: set the knobs back, or make a new one.
-- **0.28:** LOFI's range is 24 kHz down to 4 kHz (was 800 Hz), in 15 finer steps: 24, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5.3, 4.8, 4 kHz. Below 4 kHz the aliasing fed back hard enough to lift the repeats' level (+0.7 dB on average and +1.7 dB on peaks at FDBK 127 in the emulator); at 4 kHz it is +0.3 dB. DUST and DRIFT keep their rates (4.8 and 8 kHz). Kits saved with LOFI on land on a higher rate than before: the knob's positions now spread over the new range.
+- **0.28:** LOFI's range is 24 kHz down to 4 kHz (was 800 Hz), in 15 finer steps: 24, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5.3, 4.8, 4 kHz. Below 4 kHz the aliasing fed back hard enough to lift the repeats' level (this note first gave figures for FDBK 127; they were taken at FDBK 32). Measured again at FDBK 57: hits and short sounds stay within about 1 dB of LOFI OFF at 4 kHz; a long held note can build up more at some pitches. DUST and DRIFT keep their rates (4.8 and 8 kHz). Kits saved with LOFI on land on a higher rate than before: the knob's positions now spread over the new range.
 - **0.27:** a CPU guard, for the freeze where the screen and keys stop while the delay plays on. That happens when the audio render takes all the CPU and the UI task never gets its turn; the UI's 30 Hz tick then stops reaching DELAY+. With no tick for 250 ms, AGE and RESO step aside (about 4,700 cycles a block between them) and come back after a second of normal ticks. In the emulator, holding the tick off: 6,100 → 1,850 cycles a block within 0.4 s, back to 6,040 a second after the ticks return. While the UI ticks normally the guard does nothing. It can also step in for a moment if the UI is busy for longer than 250 ms (a long save or load, say): AGE and RESO drop out for about a second then. Also: one peak of the delay's output a block, shared by RESO, AGE, LIM and LOOP (four scans before), LIM's square root from a table (the same numbers), and the lock loop skipped when no lock plays (stopped, it used to clear 16 slots every block). RESO PUMP LOFI AGE LIM LOOP all on: ~7,490 → ~7,060 cycles a block; stopped with nothing on, DELAY+ and VERB+ together went from ~250 a block to almost nothing. LOOP's output is still the same as 0.26 sample for sample, and the defaults are still the stock delay; RESO, AGE and LIM now see a peak taken over every other frame instead of every 4th, a hair higher at most.
 - **0.26:** LOOP and AGE lighter again. LOOP: no copy of the wet each block (it reads the firmware's buffer, which still holds it), and the gain and the sum run on the EMAC, with no gain ramp when the level isn't moving: ~2,590 → ~2,000 cycles a block, the same output as 0.25 sample for sample. AGE: the warm curve runs on the EMAC (the same curve; it differs from 0.25's by rounding, at most −90 dB of full scale), one random number feeds two frames of hiss, and the hiss is left out when it would be under about −90 dBFS: ~3,040 → ~2,550. Everything on (RESO PUMP LOFI AGE LIM LOOP): ~8,640 → ~7,490 (0.23 with DIFF: ~11,960).
 - **0.25:** FREEZE gets a knob where DIFF was: D on page 2 (FRZ) and D on track 15's AMP page (FREEZE). Turn up for on, down for off; it is the same switch as YES, so the box, the FREEZE tag and YES always agree. On the AMP page it locks per step and records in live rec (a lock ON or OFF), so a pattern can freeze and unfreeze the delay by itself. LFO DEST has FREEZE in DIFF's old place: the LFO swings it around the knob or the lock, on above the middle. Locks recorded on AMP D with 0.23's DIFF now play as FREEZE (on from 64 up).
@@ -88,7 +89,7 @@ The settings layout changed in 0.3, so page-2 settings saved with 0.1 or 0.2 wil
 
 | Knob | Setting | Range | Default |
 |---|---|---|---|
-| A | RESO | a resonant band in the loop: OFF, 200 Hz to 4 kHz. Each repeat gets +9 dB at that frequency, so the echoes narrow to its pitch; with FDBK or LOOP up they ring at it. See below. | OFF |
+| A | RESO | a resonant band in the loop: OFF, 200 Hz to 4 kHz. Each repeat gets a boost at that frequency (+9 dB at low FDBK, less as FDBK goes up), so the echoes narrow to its pitch and ring on at it. See below. | OFF |
 | B | PUMP | how far the delay's level dips on each beat. It comes back up over the beat, like sidechain compression. 100 % is silent on the beat. | OFF |
 | C | RATE | the beat PUMP follows: 1/16, 1/8T, 1/8, 1/4T, 1/4, 1/2, 1BAR (3 detents per step) | 1/4 |
 | D | FRZ | FREEZE: turn up for on, down for off; the same switch as YES (DIFF until 0.23) | OFF |
@@ -115,7 +116,7 @@ LOOP sends the delay's output back into its input, beside FDBK's own loop. On th
 
 ### RESO
 
-RESO is a state-variable filter (Q 4) on the block going into the line, its band added back on top: a +9 dB bell, not a band-pass, so the echoes stay full. Each repeat goes through it once more. With FDBK or LOOP high, the band reaches full level first and the delay rings at that pitch; sweep it for the dub siren. When it rings past the ceiling (LIM's, or −14 dBFS), the boost backs off and the band's level is held at that ceiling, so it sits with LOOP in the mix (−12 to −14 dBFS in the emulator). Since 0.15 the filter runs on the EMAC; since 0.24 the hold runs inside it too, a block behind (0.7 ms). FUNC+turn sets it to OFF.
+RESO is a state-variable filter (Q 4) on the block going into the line, its band added back on top: a bell of up to +9 dB, not a band-pass, so the echoes stay full. Each repeat goes through it once more. Since 0.30 the bell is turned down as FDBK and LOOP go up, so the ring dies away unless the delay itself would build: FDBK at 64 or more, or LOOP past its tick, makes it whistle for the dub siren. When it rings past the ceiling (LIM's, or −14 dBFS), the boost backs off and the band's level is held at that ceiling, so it sits with LOOP in the mix (−12 to −14 dBFS in the emulator). Since 0.15 the filter runs on the EMAC; since 0.24 the hold runs inside it too, a block behind (0.7 ms). FUNC+turn sets it to OFF.
 
 ### PUMP
 

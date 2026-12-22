@@ -163,6 +163,7 @@ void dp_fnotes(int track,int step,signed char*notes){ if(track!=FXT) return; lfo
    holds instead of clipping; pulled back, it dies away. 96 is unity (FDBK at 0), 127 is +3 dB a trip. */
 #define LOOPUREF 16384
 static const u16 LOOPG[128]={0,518,537,557,578,599,621,644,668,693,719,745,773,801,831,862,894,927,961,997,1034,1072,1112,1153,1196,1240,1286,1333,1383,1434,1487,1542,1599,1658,1720,1783,1849,1918,1989,2063,2139,2218,2300,2385,2474,2565,2660,2759,2861,2967,3077,3191,3309,3431,3558,3690,3827,3969,4115,4268,4426,4590,4760,4936,5119,5308,5505,5709,5920,6139,6366,6602,6847,7100,7363,7636,7918,8211,8515,8831,9158,9497,9848,10213,10591,10983,11390,11812,12249,12703,13173,13661,14166,14691,15235,15799,16384,16568,16753,16941,17131,17323,17517,17713,17911,18112,18315,18520,18728,18938,19150,19364,19581,19801,20022,20247,20474,20703,20935,21169,21407,21646,21889,22134,22382,22633,22887,23143};   /* LOOP's gain, Q15: 1 = -30 dB .. 96 = unity .. 127 = +3 dB */
+static int rfb;                                                    /* the loop's gain this block, FDBK units (dp_pre) */
 static int lst[4], lenv, lg;
 static int wpk, wpkv;                                           /* the wet's peak, every other frame (0.27): from dp_post, for all four */                             /* last block's wet; filter states (hp L R, lp L R); level; gain now */
 void lp_run(int*lw,int*in,int*out,int*st,int a,int g0,int gstep);   /* dp.s (0.24) */
@@ -251,6 +252,7 @@ int dp_pre(u8 **slot){
       if(q>0){ int l=(par[10]<<8)|par[11], room=l-(16<<8); if(room>(40<<8)) room=40<<8;
         if(room>0){ l-=(room*q)>>8; par[10]=l>>8; par[11]=l&255; } } } }
   else { lcap=0x7f00; ienv=0; }
+  if(colv){ rfb=par[6]+((LOOPG[loopv]*647)>>16); if(rfb>255) rfb=255; }   /* for RESO: LOOP's gain is unity at 6,480 */
   return (int)loopmix(in0);
 }
 
@@ -316,7 +318,9 @@ static void age(int *b,int a){
 /* RESO (0.11): a resonant band in the loop, on the block going into the line, so each repeat goes through it once
    more: the echoes narrow to its pitch as they fade, and with FDBK or LOOP up they ring and whistle at it. A
    state-variable filter (Chamberlin), Q 4, its band added back on top (+9 dB at the centre): a bell, not a band-pass,
-   so the echoes stay full. 1 .. 127: 200 Hz .. 4 kHz, even to the ear. Off, the line is the stock's. When it rings
+   so the echoes stay full. 1 .. 127: 200 Hz .. 4 kHz, even to the ear.
+   0.30: +9 dB is for low feedback only. Past FDBK 19 it is brought down (RESG, RESK) so the band loses 1.4 dB a trip
+   or more, or as much as the loop itself where FDBK or LOOP is higher: the ring dies away unless the delay would not. Off, the line is the stock's. When it rings
    past the ceiling (LIM's, or -14 dBFS), what goes round is brought down to it and the boost backs off, so it holds
    there like LOOP instead of clipping. The filter runs on the EMAC (rs_run, dp.s; 0.15). */
 static const u16 RESOF[128]={0,107,110,112,115,118,121,124,127,130,133,136,139,143,146,150,153,157,161,164,168,173,177,181,185,190,194,199,204,209,214,219,224,229,235,241,246,252,258,265,271,278,284,291,298,305,313,320,328,336,344,352,360,369,378,387,396,406,416,426,436,446,457,468,479,491,503,515,527,540,553,566,580,593,608,622,637,653,668,684,701,718,735,752,770,789,808,827,847,867,888,909,931,953,976,1000,1024,1048,1073,1099,1125,1152,1180,1208,1237,1266,1296,1327,1359,1391,1424,1458,1493,1528,1565,1602,1640,1679,1719,1759,1801,1844,1887,1932,1977,2024,2072,2120};   /* 2 sin(pi f/48k), Q12 */
@@ -326,7 +330,7 @@ static const u16 RESOHZ[128]={0,200,205,210,215,220,225,231,236,242,248,254,260,
 static int rst[4], rf, rk, renv, benv, rgr=32768;                        /* lp,bp left; lp,bp right; f; k; level; the hold */
 void rs_run(int *x,int *st,int n,int f,int q,int k,int kstep,int g,int gstep,int *pk);    /* dp.s: the filter on the EMAC */
 static void reso(int *b){
-  int ft= colv? RESOF[colv] : rf, kt= colv? RK : 0, gt=32768, C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
+  int ft= colv? RESOF[colv] : rf, kt= colv? RESK[rfb] : 0, gt= colv? RESG[rfb] : 32768, C= S[S_LIM]? LIMC[S[S_LIM]] : LIMC[12];
   if(colv){ int pk=wpk;                                           /* ringing: the boost backs off at the ceiling */
     if(pk>renv) renv=pk; else renv-=renv>>7;
     if(renv>C){ kt-=(RK*4*((renv>>16)-(C>>16)))/((C>>16)+1); if(kt<0) kt=0; } }
@@ -335,7 +339,7 @@ static void reso(int *b){
   if(!rf) rf=ft; rf+=(ft-rf)>>3;                                   /* the frequency glides: no zipper */
   int k0=rk, st=(kt-k0)>>5; rk=kt;                                 /* on and off over a block */
   if(colv){ int Cb=C/32*15;                                       /* what goes round is held at the ceiling: the line comes */
-    if(benv>Cb){ int gr=Cb/((benv>>15)+1); if(gr<32768) gt=gr; } }  /* back ~4.5 dB louder, 2 dB under that lands on it */
+    if(benv>Cb){ int gr=Cb/((benv>>15)+1); if(gr<gt) gt=gr; } }  /* back ~4.5 dB louder, 2 dB under that lands on it */
   int G0= rgr>=32768? 0x7fffffff : rgr<<16, G1= gt>=32768? 0x7fffffff : gt<<16; rgr=gt;
   if(k0||kt||colv||G0!=0x7fffffff||G1!=0x7fffffff){ int pk=0;     /* the filter, the hold's gain and its peak, one pass */
     rs_run(b,rst,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk); rs_run(b+1,rst+2,32,rf<<19,RQ<<19,k0<<19,st<<19,G0,(G1-G0)>>5,&pk);
