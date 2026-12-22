@@ -622,30 +622,25 @@ static unsigned lsig=0xffffffffu;
 static unsigned dsig(void){ u8*p=PATP; unsigned s=0; if(!p) return 0;
   for(int t=0;t<16;t++) s=(s<<2)|((*(volatile u16*)(p+911*t+0x382)>>14)&3u);
   return s ^ ((unsigned)lget()*2654435761u) ^ ((unsigned)cget()*40503u) ^ ((unsigned)func_dn<<31); }     /* LOOP, and FUNC (H shows TYPE) */
-static u8 *akit; static u16 alast[A_N];
+static u8 *akit; static u16 alast[A_N]; static int kchg;   /* kchg: a new project, or a kit reloaded over the old one */
 static void arec(void){ u8*k=KITP; if(!k) return; u16*fx=(u16*)(k+0x530+34);       /* page 1's knobs, as the kit has them */
-  if(k!=akit){ akit=k; for(int i=0;i<A_N;i++) if(AK[i]==K_PAR) alast[i]=fx[AA[i]>>1]; return; }    /* a new kit: nothing was turned */
+  if(k!=akit||kchg){ akit=k; kchg=0; for(int i=0;i<A_N;i++) if(AK[i]==K_PAR) alast[i]=fx[AA[i]>>1]; return; }    /* a new kit: nothing was turned */
   for(int i=0;i<A_N;i++){ if(AK[i]!=K_PAR) continue; u16 v=fx[AA[i]>>1];
     if(v!=alast[i]){ alast[i]=v; if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,apid(i),v>0x7f00? 0x7f00 : v); } } }
 /* The FX track's dials follow the delay: track 15's CC VAL1-8 and CC SELECT1-8 (in the kit, 8.8) are kept at where
-   each setting is, so the CC Value and CC Select pages show it. Both ways: turning a dial there sets the delay too. The base values only, not the locks
-   playing. A dial and its setting both moved at once (a new kit or pattern) means the delay's value wins. */
+   each setting is, so the CC Value and CC Select pages show it. The base values only, not the
+   locks playing. One way: turns on track 15's pages go through slotturn, so a dial that moved by itself is a kit
+   written over this one (a new project, a reload), and the delay's value wins. (Taken for a turn before, a new project's
+   empty dials went into the settings: LPF 0, silence.) */
 static int clc[A_N], cle[A_N], cinit; static u8 *ckit;
 static int ceget(int k,u16*fx){ switch(AK[k]){ case K_PAR: return fx[AA[k]>>1]; case K_SET: return aenc(sget(AA[k]),SMAX[AA[k]]);
   case K_RESO: return cget()<<8; case K_FRZ: return 0x4000; default: return lget()<<8; } }   /* FREEZE's dial rests at 64 */
-static int csync(void){ u8*k=KITP; if(!k) return 0; u16*fx=(u16*)(k+0x530+34), *cc=(u16*)(k+0x86c); int dirty=0, apply=0;   /* CC SELECT follows at +0x87c */
+static int csync(void){ u8*k=KITP; if(!k) return 0; u16*fx=(u16*)(k+0x530+34), *cc=(u16*)(k+0x86c); int dirty=0;   /* CC SELECT follows at +0x87c */
   if(k[0x8a8]!=0xff){ k[0x8a8]=0xff; dirty=1; }      /* VAL1-8 always on: no FUNC+push to switch them on (bit n = VALn+1) */
   if(k!=ckit||!cinit){ ckit=k; cinit=1; for(int i=0;i<A_N;i++){ int e=ceget(i,fx); cc[i]=e; clc[i]=e; cle[i]=e; } return 1; }
   for(int i=0;i<A_N;i++){ int c=cc[i], e=ceget(i,fx);
-    if(c!=clc[i] && e==cle[i]){                                  /* turned on the CC Value page */
-      if(AK[i]==K_FRZ){ int on= c>0x4000; sbit(B_FRZ,on); cc[i]=0x4000; clc[i]=0x4000; cle[i]=0x4000; dirty=1;   /* up from 64: on, down: off */
-        if(SEQOBJ) REC_LOCK(SEQOBJ,FXT,apid(i),on? 0x7f00 : 0); continue; }
-      clc[i]=c; if(c>0x7f00) c=0x7f00;
-      switch(AK[i]){ case K_PAR: fx[AA[i]>>1]=c; alast[i]=c; apply=1; break; case K_SET: { int s=AA[i]; sset(s,adec(c,SMAX[s])); } break;
-        case K_RESO: cset(c>>8); colv=cget(); break; default: lset(c>>8); loopv=lget(); }
-      cle[i]=ceget(i,fx); }
-    else if(e!=cle[i] || c!=clc[i]){ cc[i]=e; clc[i]=e; cle[i]=e; dirty=1; } }   /* the delay moved: the dial follows */
-  if(apply) FX_APPLY(k+0x530);
+    if(c!=clc[i]) kchg=1;                                         /* not ours: a kit written in place */
+    if(e!=cle[i] || c!=clc[i]){ cc[i]=e; clc[i]=e; cle[i]=e; dirty=1; } }   /* the dial follows the delay */
   return dirty; }
 void dp_tick(void*ctrl){ starve=0; int cs=csync(); arec(); int d= cs || p1dirty || pg2!=prev;
   if(pg2){ unsigned s=dsig(); if(s!=lsig){ lsig=s; d=1; } } else lsig=0xffffffffu;
