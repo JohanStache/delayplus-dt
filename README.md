@@ -1,4 +1,4 @@
-# DELAY+ 0.30 for Digitakt MK1 (OS 1.54)
+# DELAY+ 0.31 for Digitakt MK1 (OS 1.54)
 
 By JohanStache + Claude. GPL-2.0-or-later.
 
@@ -27,13 +27,14 @@ Send one of these the usual way:
 
 | File | What's in it | The unit shows |
 |---|---|---|
-| `build/Digitakt_OS1.54_delayplus0.30_muteplus0.5_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.30, MUTE+ 0.5, digihealth 1.2 | **DPLX** |
-| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.30_muteplus0.5_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ3** |
+| `build/Digitakt_OS1.54_delayplus0.31_muteplus0.5_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.31, MUTE+ 0.5, digihealth 1.2 | **DPLY** |
+| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.31_muteplus0.5_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ4** |
 
-The mod itself is `elemods/delayplus-dt-0.30.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
+The mod itself is `elemods/delayplus-dt-0.31.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
 
 ### Changes
 
+- **0.31:** the presets move from FUNC+H to a knob of their own, D on page 2 (TYPE). The name shows while you browse and the preset loads when the knob rests, as on VERB+; before, every step loaded at once. FUNC+D is STOCK. FREEZE leaves that knob: it stays on YES (page 2 and track 15's pages) and on track 15's AMP D. H is LOOP only. STOCK now matches a new project's delay page (X off, WID 64) and switches RESO and LOOP off.
 - **0.30:** RESO no longer runs away. Its +9 dB a repeat was more than FDBK took off from about FDBK 23 up, so the echoes at its pitch grew to the ceiling (about −14 dBFS) and stayed there. The boost now follows FDBK and LOOP together: full below about FDBK 19, then turned down so the band loses at least 1.4 dB a repeat, or as much as the delay itself where FDBK is above 54. At FDBK 64 and up (or LOOP past its tick) it can still build, as the delay does without RESO. The rest of the echoes come back a little quieter with RESO on (up to 4.5 dB a repeat).
 - **0.29:** fix: a new project starts at the stock delay again. Before, the new project's empty dials on track 15 were taken for knob turns and written into the settings, which left LPF at 0 (silence) and scrambled page 2. The same could happen when loading a project made without the mod. A project already saved that way stays as it was saved: set the knobs back, or make a new one.
 - **0.28:** LOFI's range is 24 kHz down to 4 kHz (was 800 Hz), in 15 finer steps: 24, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5.3, 4.8, 4 kHz. Below 4 kHz the aliasing fed back hard enough to lift the repeats' level (this note first gave figures for FDBK 127; they were taken at FDBK 32). Measured again at FDBK 57: hits and short sounds stay within about 1 dB of LOFI OFF at 4 kHz; a long held note can build up more at some pitches. DUST and DRIFT keep their rates (4.8 and 8 kHz). Kits saved with LOFI on land on a higher rate than before: the knob's positions now spread over the new range.
@@ -92,12 +93,11 @@ The settings layout changed in 0.3, so page-2 settings saved with 0.1 or 0.2 wil
 | A | RESO | a resonant band in the loop: OFF, 200 Hz to 4 kHz. Each repeat gets a boost at that frequency (+9 dB at low FDBK, less as FDBK goes up), so the echoes narrow to its pitch and ring on at it. See below. | OFF |
 | B | PUMP | how far the delay's level dips on each beat. It comes back up over the beat, like sidechain compression. 100 % is silent on the beat. | OFF |
 | C | RATE | the beat PUMP follows: 1/16, 1/8T, 1/8, 1/4T, 1/4, 1/2, 1BAR (3 detents per step) | 1/4 |
-| D | FRZ | FREEZE: turn up for on, down for off; the same switch as YES (DIFF until 0.23) | OFF |
+| D | TYPE | presets that set B, C, E, F, the grid, and page 1's TIME, X, WID, FDBK, HPF and LPF in one turn (3 detents per step). The name shows while you browse; the preset loads about 0.4 s after the knob rests. FUNC+turn = STOCK. USER when page 2 matches none. | STOCK |
 | E | LOFI | the loop's sample rate: OFF, 24 kHz down to 4 kHz (800 Hz until 0.27). No filter, so it aliases on purpose, and each repeat comes back grittier. | OFF |
 | F | AGE | an older, analog echo, on one knob: hiss, drift, a warm curve, loss and dropouts all rise together. See below. | OFF |
 | G | LIM | a ceiling for the feedback: OFF, or −30 to −10 dBFS (the wet's peak). See below. | OFF |
 | H | LOOP | the delay's own output sent back into its input, like a mixer send turned back on itself. Full level at the tick (75 %); past it the loop builds, darkens and holds. See below. | OFF |
-| FUNC+H | TYPE | presets that set B–F, the grid, and page 1's TIME, X, WID, FDBK, HPF and LPF in one turn (3 detents per step). Hold FUNC and H shows the preset. | STOCK |
 | YES | FREEZE | shuts out the input and holds the loop at its level | off |
 
 - **FUNC+turn** resets a knob to its default.
@@ -200,7 +200,7 @@ Unmute and it all comes back over 8 blocks (~5 ms). The automation keeps playing
 
 Track 15's MIDI channel is off by default, so nothing is sent out. If you set a channel, the values go out as CCs too.
 
-## Presets (FUNC+H TYPE)
+## Presets (page 2, knob D, TYPE)
 
 A preset sets page 2 (except LIM) and also page 1's TIME, X, WID, FDBK, HPF and LPF. Page 1's dials move as if you had turned them, and the values are saved with the kit like any edit. REV and VOL are never touched, so the delay's level and its send to the reverb stay where they were.
 
@@ -208,7 +208,7 @@ Feedback is given in dB per repeat (FDBK 64 = 0 dB).
 
 | Preset | Page 2 | Page 1 (TIME / X / WID / FDBK / HPF / LPF) |
 |---|---|---|
-| STOCK | all defaults | 23 (1/8D) / ON / 127 / 32 (−6 dB) / 32 / 96 (the stock kit's delay page) |
+| STOCK | all defaults, RESO and LOOP off | 23 (1/8D) / OFF / 64 / 32 (−6 dB) / 32 / 96 (a new project's delay page) |
 | DUB | TAPE, AGE 40 %, grid 1/8D | 23 / ON / 127 / 51 (−2 dB) / 40 / 68 |
 | SPACE | TAPE, AGE 60 %, grid 1/8 (a space echo) | 15 / OFF / 64 / 48 (−2.5 dB) / 30 / 60 |
 | WASH | AGE 20 %, grid 1/4 | 31 / ON / 127 / 57 (−1 dB) / 30 / 80 |
@@ -220,8 +220,9 @@ Feedback is given in dB per repeat (FDBK 64 = 0 dB).
 | DRIFT | TAPE, LOFI 8 kHz, AGE 67 %, grid 1/4D | 47 / ON / 127 / 54 (−1.5 dB) / 40 / 72 |
 
 - TIME always moves as TAPE now, so the presets' glide setting no longer applies (SLAP's JUMP slides too).
-- Each step loads at once, so browsing passes through the presets in between. Their page-1 values get set along the way, then the one you stop on sets its own.
-- H shows a preset's name while page 2 matches it. Changing page-1 knobs doesn't switch H to USER.
+- The preset loads when the knob has rested for about 0.4 s, so browsing past others doesn't touch the sound.
+- STOCK also switches RESO and LOOP off; the others leave them as they are. No preset touches LIM.
+- D shows a preset's name while page 2 matches it (for STOCK, RESO and LOOP must be off too). Changing page-1 knobs doesn't switch it to USER.
 - The preset values are first guesses from measurements, not by ear. They need tuning on the unit.
 
 ## Settings in the pattern
@@ -297,7 +298,7 @@ Use digihealth's CPU page on hardware for the real numbers.
 | AGE on one echo of a 440 Hz tone (FDBK 32) | 2nd harmonic: none in stock, −46 dB at 40 %, −38 dB at 100 %, growing a little each repeat; no DC builds up |
 | AGE 100 %, nothing playing | hiss about −69 dBFS on the wet; the time wanders 7,283–7,399 samples around 7,346 (1/16) |
 | Live-play trig with all DELAY+ bits set | the trig's flags come out 0x10281: bits 14/15 cleared |
-| UI | page 2 opens with RIGHT and FUNC+FLTR; every knob steps; F is blank and ignored; YES toggles FREEZE; presets load page 2 and the kit's page 1 (the dials move); FUNC+H gives STOCK back; FUNC+turn TIME toggles the grid and the TIME dial shows the note |
+| UI | page 2 opens with RIGHT and FUNC+FLTR; every knob steps; YES toggles FREEZE; presets load page 2 and the kit's page 1 (the dials move) once D rests; FUNC+D gives STOCK back; FUNC+turn TIME toggles the grid and the TIME dial shows the note |
 | Page 2 open (0.5, with VERB+ 0.9.1) | digihealth CPU: main page 10 %, DELAY+ page 2 9 %, playing 10 %, VERB+ page 2 playing 9 % (0.4: 22 % with DELAY+ page 2 open); knob turns update the page; the page stays whole while the sequencer plays |
 | With VERB+ 0.7.3 (0.1) | both page 2s work; editing DELAY+ leaves VERB+'s bits and the firmware's bits unchanged |
 

@@ -14,7 +14,8 @@
               the wet dips for ~3 ms and comes back at the new length)
      B PUMP   the wet's level dips on each beat of RATE and comes back over it, like sidechain compression
      C RATE   the beat PUMP follows: 1/16 1/8T 1/8 1/4T 1/4 1/2 1BAR, locked to the sequencer (track 1's steps)
-     D FRZ    FREEZE as a knob (0.25; DIFF until 0.23): up on, down off, the same switch as YES
+     D TYPE   presets for B..F and page 1's TIME X WID FDBK HPF LPF, loaded when the knob rests (0.31; FREEZE until
+              0.30: it stays on YES and on track 15's AMP D); USER when page 2 matches none; FUNC+turn: STOCK
      E LOFI   the loop's sample rate, OFF, 24 kHz .. 4 kHz: each repeat comes back grittier
      F AGE    one knob for an older, analog echo: hiss in the loop, a slow random drift of the time, a warm
               asymmetric curve on each repeat (even harmonics, a soft clipper when pushed), a loss of top end per
@@ -22,7 +23,6 @@
      G LIM    a ceiling for the feedback: FDBK past 64 swells up to it and hangs there. A soft knee (each trip closes
               half the distance), room for new input (the old loop gives way), a slow recovery (~3 trips); from 6 dB
               under it the LPF closes, darker as it builds
-     H TYPE   presets for A..G and page 1's TIME X WID FDBK HPF LPF (USER when page 2 matches none)
      YES      FREEZE: the input is shut out, the loop holds what it has
    With everything at its default, the delay is exactly the stock one.
 
@@ -52,7 +52,7 @@ static const u8 SO[S_N]={0,16,2,8,12,20,29,25};            /* where each starts 
 static const u8 SD[S_N]={0,0,4,0,0,0,0,0};                   /* defaults: all stock (RATE 1/4) */
 static const u8 SMAX[S_N]={0,15,6,15,15,15,15,15};   /* GLIDE is TAPE always now (0.11): its bits are spare */
 static const char *SN[S_N]={"GLID","PUMP","RATE","DIFF","LOFI","GRID","AGE","LIM"};
-static const signed char KS[8]={-4,S_PUMP,S_PRATE,-5,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-2 empty, -3 LOOP, -4 RESO, -5 FREEZE, TYPE on FUNC) */
+static const signed char KS[8]={-4,S_PUMP,S_PRATE,-1,S_LOFI,S_AGE,S_LIM,-3};   /* page 2's knobs A..H (-1 TYPE, -2 empty, -3 LOOP, -4 RESO) */
 #define B_FRZ 24
 static volatile u16* flg(int t){ u8*p=PATP; return p? (volatile u16*)(p+911*t+0x382) : 0; }
 static int bit(int k){ volatile u16*f=flg(k>>1); return f? (*f>>(14+(k&1)))&1 : 0; }
@@ -447,10 +447,10 @@ static const u8 PS[NP][7]={
   /* TIDE   */ { 1, 13,   5,   0,   0,  12,  5 },   /* 1/4, a slow tide on the half notes */
   /* DRIFT  */ { 1,  0,   4,   0,   9,  14, 10 } }; /* 1/4D, smeared, gritty and drifting */
 /* page 1 for each: TIME, X, WIDTH, FDBK, HPF, LPF (knob value x 256). REV and VOL are never touched. STOCK puts
-   back the stock kit's delay page (TIME 23 = 1/8D, X on, WID 127, FDBK 32, HPF 32, LPF 96). */
+   back a new project's delay page (0.31: TIME 23 = 1/8D, X off, WID 64, FDBK 32, HPF 32, LPF 96). */
 static const u16 P1[NP][6]={
   /*            TIME    X       WID     FDBK    HPF     LPF       FDBK a repeat (64 = 0 dB) */
-  /* STOCK  */ { 0x1700, 0x0100, 0x7f00, 0x2000, 0x2000, 0x6000 },   /* -6 dB */
+  /* STOCK  */ { 0x1700, 0x0000, 0x4000, 0x2000, 0x2000, 0x6000 },   /* -6 dB */
   /* DUB    */ { 0x1700, 0x0100, 0x7f00, 0x3300, 0x2800, 0x4400 },   /* -2 dB */
   /* SPACE  */ { 0x0f00, 0x0000, 0x4000, 0x3000, 0x1e00, 0x3c00 },   /* -2.5 dB */
   /* WASH   */ { 0x1f00, 0x0100, 0x7f00, 0x3900, 0x1e00, 0x5000 },   /* -1 dB */
@@ -468,10 +468,13 @@ static int curp(void){ int v[S_N]; for(int i=0;i<S_LIM;i++) v[i]=sget(i);
     for(int i=0;i<S_LIM;i++){ if(i==S_DIFF) continue;                        /* DIFF: gone (0.24), old bits ignored */
       if(i==S_PRATE&&!v[S_PUMP]&&!PS[p][S_PUMP]) continue;  /* RATE counts only with PUMP on */
       if(v[i]!=PS[p][i]){ ok=0; break; } }
-    if(ok) return p; }
+    if(ok) return !p&&(cget()||lget())? -1 : p; }                /* STOCK: with RESO and LOOP off too (0.31) */
   return -1; }
-static void loadp(int p){ for(int i=0;i<S_LIM;i++) sset(i,PS[p][i]); loadp1(p); }   /* LIM is left as it is */
-static int plast, pacc;
+static void loadp(int p){ for(int i=0;i<S_LIM;i++) sset(i,PS[p][i]);
+  if(!p){ cset(0); lset(0); }                                    /* STOCK switches RESO and LOOP off; the others leave them (0.31) */
+  loadp1(p); }                                                   /* LIM is left as it is */
+static int plast, pacc, ppend=-1, prest;                        /* ppend: the preset D is browsing to; it loads after prest UI ticks */
+#define PREST 12                                                 /* ~0.4 s at rest */
 
 static void draw2(void){
   char m[10],u[4];
@@ -483,7 +486,7 @@ static void draw2(void){
   for(int kn=0;kn<8;kn++){ int x0=(kn&3)*32, y0= kn<4? 10 : 37, i=KS[kn];
     if(i==-2) continue;                                          /* an empty knob */
     rect(x0,y0,x0+31,y0+26); char k[2]={(char)('A'+kn),0}; tab(x0+2,y0+2,k);
-    if(i==-3&&!func_dn){ int v=loopv=lget(); t35(x0+11,y0+3,"LOOP");     /* H: LOOP; with FUNC held, TYPE */
+    if(i==-3){ int v=loopv=lget(); t35(x0+11,y0+3,"LOOP");                /* H: LOOP */
       if(!v) cp(m,"OFF"); else num(m,(v*100+63)/127);
       int e=t57(x0+3,y0+11,m); if(v && e+1+w35("%")<=x0+29) t35(e+1,y0+13,"%");
       hl(x0+3,x0+28,y0+22); int xp=x0+3+v*24/127; for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y);
@@ -495,10 +498,8 @@ static void draw2(void){
       int e=t57(x0+3,y0+11,m); if(u[0] && e+1+w35(u)<=x0+29) t35(e+1,y0+13,u);
       hl(x0+3,x0+28,y0+22); int xp=x0+3+v*24/127; for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y);
       continue; }
-    if(i==-5){ int v=bit(B_FRZ); t35(x0+11,y0+3,"FRZ"); t57(x0+3,y0+11, v? "ON" : "OFF");   /* D: FREEZE (0.25) */
-      hl(x0+3,x0+28,y0+22); int xp= v? x0+27 : x0+3; for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y);
-      continue; }
-    if(i<0){ int p=curp(); const char*n= p<0? "USER" : PN[p]; t35(x0+11,y0+3,"TYPE");
+    if(i<0){ int p= ppend>=0? ppend : curp();                    /* D: TYPE (0.31) */
+      const char*n= p<0? "USER" : PN[p]; t35(x0+11,y0+3,"TYPE");
       if(w35(n)<=16) t57(x0+3,y0+11,n); else t35(x0+16-(w35(n)+1)/2,y0+13,n);
       hl(x0+3,x0+28,y0+22); if(p>=0){ int xp=x0+3+p*24/(NP-1); for(int y=y0+20;y<=y0+24;y++) hl(xp,xp+1,y); }
       continue; }
@@ -613,10 +614,11 @@ int dp_enc(void*brain,void*ev){ (void)brain; int k=*(int*)((char*)ev+12), d=*(in
   if(mid && ccvon) return slotturn(k-1,k,d);
   if(mid && ccson) return slotturn(8+k-1,k,d);
   if(!pg2||k<1||k>8) return 0;
-  if(k==8&&func_dn){                                             /* FUNC+H: the presets, three detents a step */
-    pacc+=d; int n=pacc/12; pacc-=n*12; if(!n) return 1;
-    int p=curp(); if(p<0) p= n>0? plast-1 : plast+1;              /* from USER: the next step lands on the last preset */
-    p+=n; if(p<0) p=0; if(p>NP-1) p=NP-1; loadp(p); plast=p; return 1; }
+  if(k==4){                                                      /* D: the presets, three detents a step (0.31) */
+    if(func_dn){ pacc=0; ppend=0; prest=1; return 1; }             /* FUNC+turn: STOCK */
+    pacc+=d; int n=pacc/12; pacc-=n*12; if(!n){ if(ppend>=0) prest=PREST; return 1; }
+    int p= ppend>=0? ppend : curp(); if(p<0) p= n>0? plast-1 : plast+1;   /* from USER: the next step lands on the last preset */
+    p+=n; if(p<0) p=0; if(p>NP-1) p=NP-1; ppend=p; prest=PREST; return 1; }
   return slotturn(P2A[k-1],k,d);
 }
 static int prev;
@@ -625,7 +627,7 @@ static int prev;
 static unsigned lsig=0xffffffffu;
 static unsigned dsig(void){ u8*p=PATP; unsigned s=0; if(!p) return 0;
   for(int t=0;t<16;t++) s=(s<<2)|((*(volatile u16*)(p+911*t+0x382)>>14)&3u);
-  return s ^ ((unsigned)lget()*2654435761u) ^ ((unsigned)cget()*40503u) ^ ((unsigned)func_dn<<31); }     /* LOOP, and FUNC (H shows TYPE) */
+  return s ^ ((unsigned)lget()*2654435761u) ^ ((unsigned)cget()*40503u) ^ ((unsigned)(ppend+1)<<26); }     /* LOOP, RESO, the preset D is browsing to */
 static u8 *akit; static u16 alast[A_N]; static int kchg;   /* kchg: a new project, or a kit reloaded over the old one */
 static void arec(void){ u8*k=KITP; if(!k) return; u16*fx=(u16*)(k+0x530+34);       /* page 1's knobs, as the kit has them */
   if(k!=akit||kchg){ akit=k; kchg=0; for(int i=0;i<A_N;i++) if(AK[i]==K_PAR) alast[i]=fx[AA[i]>>1]; return; }    /* a new kit: nothing was turned */
@@ -648,7 +650,8 @@ static int csync(void){ u8*k=KITP; if(!k) return 0; u16*fx=(u16*)(k+0x530+34), *
   return dirty; }
 void dp_tick(void*ctrl){ starve=0; int cs=csync(); arec(); int d= cs || p1dirty || pg2!=prev;
   if(pg2){ unsigned s=dsig(); if(s!=lsig){ lsig=s; d=1; } } else lsig=0xffffffffu;
-  if(d) ((u8*)ctrl)[0x20]=1; prev=pg2; p1dirty=0; }
+  if(d) ((u8*)ctrl)[0x20]=1; prev=pg2; p1dirty=0;
+  if(ppend>=0 && --prest<=0){ loadp(ppend); plast=ppend; ppend=-1; } }   /* D rested: load */
 #include "ccl.h"
 #include "ccs.h"
 #include "ccv.h"
