@@ -27,8 +27,8 @@ Send one of these the usual way:
 
 | File | What's in it | The unit shows |
 |---|---|---|
-| `build/Digitakt_OS1.54_delayplus0.31_muteplus0.6_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.31, MUTE+ 0.6, digihealth 1.2 | **DPLZ** |
-| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.31_muteplus0.6_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ5** |
+| `build/Digitakt_OS1.54_delayplus0.31_muteplus0.7_seqevents0.1_digihealth1.2.syx` | core 4.4, seq-events 0.1, DELAY+ 0.31, MUTE+ 0.7, digihealth 1.2 | **DPMA** |
+| `build/Digitakt_OS1.54_verbplus0.30_delayplus0.31_muteplus0.7_digihealth1.2.syx` | the same plus VERB+ 0.30 | **VDQ6** |
 
 The mod itself is `elemods/delayplus-dt-0.31.elemod`. VERB+ lives in [verbplus-dt](https://github.com/JohanStache/verbplus-dt). MUTE+ ([muteplus-dt](https://github.com/JohanStache/muteplus-dt), its elemod is also in `elemods/`) is optional: it sets how track 15 rings out when muted. It needs core 4.3 or newer and seq-events (PUMP follows the sequencer through it).
 
